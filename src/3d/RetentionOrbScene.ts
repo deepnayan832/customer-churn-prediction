@@ -1,7 +1,6 @@
 /**
  * 3D Customer Retention & Churn Dynamics Scene
- * Pure WebGL / Canvas implementation with zero external dependencies.
- * Fully compatible with strict Content-Security-Policy.
+ * Canvas projection of 3D positions, with no external dependencies.
  */
 
 export class RetentionOrbScene {
@@ -9,6 +8,9 @@ export class RetentionOrbScene {
   private ctx: CanvasRenderingContext2D | null = null;
   private animId: number | null = null;
   private isVisible = true;
+  private width = 0;
+  private height = 0;
+  private readonly motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   private targetRotX = 0.25;
   private targetRotY = 0.35;
   private currentRotX = 0.25;
@@ -21,7 +23,6 @@ export class RetentionOrbScene {
     z: number;
     radius: number;
     color: string;
-    speed: number;
     angle: number;
     orbitRadius: number;
     orbitSpeed: number;
@@ -37,14 +38,17 @@ export class RetentionOrbScene {
 
     this.ctx = this.canvas.getContext("2d", { alpha: true });
     this.initParticles();
-    this.setupListeners();
+    this.update(0);
     this.resize();
-    this.start();
+    this.setupListeners();
+    this.syncAnimation();
   }
 
   public setChurnRate(rate: number): void {
-    this.churnRate = Math.max(0.01, Math.min(0.99, rate));
+    this.churnRate = Math.max(0, Math.min(1, rate));
     this.initParticles();
+    this.update(0);
+    this.draw();
   }
 
   private initParticles(): void {
@@ -65,79 +69,65 @@ export class RetentionOrbScene {
         z: 0,
         radius: isChurn ? 1.8 + Math.random() * 2.2 : 2.0 + Math.random() * 2.5,
         color: isChurn ? "rgba(232, 109, 98, 0.85)" : "rgba(8, 145, 137, 0.9)",
-        speed: (Math.random() * 0.008 + 0.004) * (isChurn ? -1 : 1),
         angle,
         orbitRadius,
-        orbitSpeed: isChurn ? 0.012 : 0.008,
+        orbitSpeed: isChurn ? 0.72 : 0.48,
         isChurn,
       });
     }
   }
 
   private setupListeners(): void {
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
-      this.isVisible = false;
-      return;
-    }
-
+    if (!this.ctx) return;
     window.addEventListener("resize", this.resize);
-
-    const onPointerMove = (e: MouseEvent | TouchEvent) => {
-      let clientX = 0;
-      let clientY = 0;
-      if ("touches" in e) {
-        const touch = e.touches[0];
-        if (!touch) return;
-        clientX = touch.clientX;
-        clientY = touch.clientY;
-      } else {
-        clientX = e.clientX;
-        clientY = e.clientY;
-      }
-
-      const rect = this.canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      const normX = ((clientX - rect.left) / rect.width) * 2 - 1;
-      const normY = ((clientY - rect.top) / rect.height) * 2 - 1;
-
-      this.targetRotY = normX * 0.6;
-      this.targetRotX = -normY * 0.4;
-    };
-
-    window.addEventListener("mousemove", onPointerMove, { passive: true });
-    window.addEventListener("touchmove", onPointerMove, { passive: true });
+    this.motionPreference.addEventListener("change", this.syncAnimation);
+    this.canvas.addEventListener("pointermove", this.onPointerMove, { passive: true });
+    this.canvas.addEventListener("pointerleave", this.resetPointer);
+    this.canvas.addEventListener("pointercancel", this.resetPointer);
 
     if ("IntersectionObserver" in window) {
       this.observer = new IntersectionObserver((entries) => {
         const entry = entries[0];
-        if (!entry) return;
+        if (!entry || !this.observer) return;
         this.isVisible = entry.isIntersecting;
-        if (this.isVisible && !this.animId) {
-          this.start();
-        }
+        this.syncAnimation();
       }, { threshold: 0.1 });
       this.observer.observe(this.canvas);
     }
   }
 
+  private onPointerMove = (event: PointerEvent): void => {
+    if (this.motionPreference.matches) return;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    this.targetRotY = (x * 2 - 1) * 0.6;
+    this.targetRotX = (1 - y * 2) * 0.4;
+  };
+
+  private resetPointer = (): void => {
+    this.targetRotX = 0.25;
+    this.targetRotY = 0.35;
+  };
+
   private resize = (): void => {
-    const parent = this.canvas.parentElement;
-    if (!parent) return;
-
+    if (!this.ctx) return;
+    this.width = this.canvas.clientWidth;
+    this.height = this.canvas.clientHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = parent.clientWidth || 360;
-    const height = parent.clientHeight || 320;
+    this.canvas.width = Math.round(this.width * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.draw();
+  };
 
-    this.canvas.width = width * dpr;
-    this.canvas.height = height * dpr;
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
-
-    if (this.ctx) {
-      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      this.ctx.scale(dpr, dpr);
+  private syncAnimation = (): void => {
+    if (this.isVisible && !this.motionPreference.matches) {
+      if (this.ctx && this.animId === null) this.start();
+    } else if (this.animId !== null) {
+      cancelAnimationFrame(this.animId);
+      this.animId = null;
     }
   };
 
@@ -145,12 +135,7 @@ export class RetentionOrbScene {
     let lastTime = performance.now();
 
     const render = (time: number) => {
-      if (!this.isVisible) {
-        this.animId = null;
-        return;
-      }
-
-      const dt = Math.min((time - lastTime) / 1000, 0.1);
+      const dt = Math.max(0, Math.min((time - lastTime) / 1000, 0.1));
       lastTime = time;
 
       this.update(dt);
@@ -169,7 +154,7 @@ export class RetentionOrbScene {
     this.currentRotY += dt * 0.15;
 
     for (const p of this.particles) {
-      p.angle += p.orbitSpeed;
+      p.angle += p.orbitSpeed * dt;
       const cosA = Math.cos(p.angle);
       const sinA = Math.sin(p.angle);
       const inclination = p.isChurn ? 0.45 : -0.25;
@@ -184,8 +169,7 @@ export class RetentionOrbScene {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    const width = parseFloat(this.canvas.style.width) || 360;
-    const height = parseFloat(this.canvas.style.height) || 320;
+    const { width, height } = this;
     const cx = width / 2;
     const cy = height / 2;
 
@@ -308,11 +292,13 @@ export class RetentionOrbScene {
   }
 
   public destroy(): void {
-    if (this.animId) {
-      cancelAnimationFrame(this.animId);
-      this.animId = null;
-    }
+    this.isVisible = false;
+    this.syncAnimation();
     window.removeEventListener("resize", this.resize);
+    this.motionPreference.removeEventListener("change", this.syncAnimation);
+    this.canvas.removeEventListener("pointermove", this.onPointerMove);
+    this.canvas.removeEventListener("pointerleave", this.resetPointer);
+    this.canvas.removeEventListener("pointercancel", this.resetPointer);
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;

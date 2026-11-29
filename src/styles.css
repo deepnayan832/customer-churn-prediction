@@ -1882,12 +1882,7 @@ summary:focus-visible {
   width: 100%;
   height: 280px;
   display: block;
-  cursor: grab;
-  touch-action: none;
-}
-
-.retention-3d-canvas:active {
-  cursor: grabbing;
+  touch-action: pan-y pinch-zoom;
 }
 
 .hero-3d-badge {
@@ -2006,6 +2001,10 @@ summary:focus-visible {
 }
 
 @media (max-width: 520px) {
+  .hero-3d-wrapper {
+    padding-block: 8px 40px;
+  }
+
   .hero-3d-stats {
     flex-direction: column;
     gap: 8px;
