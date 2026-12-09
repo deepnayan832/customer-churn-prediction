@@ -55,13 +55,27 @@ export function attach3DTilt(element: HTMLElement, maxTilt = 8, scale = 1.02): (
 }
 
 export function initAll3DTilts(root: HTMLElement): () => void {
-  const cards = root.querySelectorAll<HTMLElement>(
-    ".stat-card, .panel, .candidate-card, .metric-box, .source-card, .method-card"
+  const tiltCards = root.querySelectorAll<HTMLElement>(
+    ".stat-card, .source-card, .method-card"
   );
+  const glareOnlyPanels = root.querySelectorAll<HTMLElement>(".panel, .candidate-card");
+  const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   const cleanups: Array<() => void> = [];
 
-  cards.forEach((card) => {
-    cleanups.push(attach3DTilt(card, 5, 1.015));
+  tiltCards.forEach((card) => {
+    cleanups.push(attach3DTilt(card, 3, 1.01));
+  });
+
+  glareOnlyPanels.forEach((panel) => {
+    const onMove = (e: MouseEvent) => {
+      if (motionPreference.matches) return;
+      const rect = panel.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      panel.style.setProperty("--pointer-x", `${(((e.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+      panel.style.setProperty("--pointer-y", `${(((e.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`);
+    };
+    panel.addEventListener("mousemove", onMove);
+    cleanups.push(() => panel.removeEventListener("mousemove", onMove));
   });
 
   return () => {

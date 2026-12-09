@@ -208,6 +208,25 @@ root.addEventListener("click", (event) => {
     state.predictionRow = null;
     state.formError = "";
     void train();
+  } else if (button.dataset.action === "fill-churn" || button.dataset.action === "fill-retained") {
+    const targetLabel = button.dataset.action === "fill-churn" ? "Yes" : "No";
+    const sample = state.dataset.rows.find((row) =>
+      row.churn === targetLabel && FEATURE_COLUMNS.every((column) => row.values[column].trim() !== ""),
+    );
+    const form = root.querySelector<HTMLFormElement>("#customer-form");
+    if (!sample || !form) {
+      showPredictionError("No complete sample row is available for that label in the current dataset.");
+      return;
+    }
+    for (const column of FEATURE_COLUMNS) {
+      const control = form.elements.namedItem(column);
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) {
+        control.value = sample.values[column];
+      }
+    }
+    state.formError = "";
+    showPredictionError("");
+    handlePrediction(form);
   }
 });
 
