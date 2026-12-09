@@ -1,12 +1,6 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import viteConfig from "../vite.config";
-
-const indexHtml = readFileSync(
-  fileURLToPath(new URL("../index.html", import.meta.url)),
-  "utf8",
-);
+import indexHtml from "../index.html?raw";
 
 describe("GitHub Pages build settings", () => {
   it("builds assets under the repository subpath", () => {
