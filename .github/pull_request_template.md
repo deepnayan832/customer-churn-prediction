@@ -1,28 +1,8 @@
-## Description
+## Summary
+Describe what changed and why.
 
-Brief description of the change.
-
-## Related issue
-
-Fixes #
-
-## Type of change
-
-- [ ] Bug fix (non-breaking change which fixes an issue)
-- [ ] Feature (non-breaking change which adds functionality)
-- [ ] Refactor (no functional change)
-- [ ] Security fix
-- [ ] Documentation
-
-## Testing
-
-- [ ] `npm test` passes (17 tests)
-- [ ] `npm run build` passes
-- [ ] Manual verification performed
-
-## Security checklist
-
-- [ ] No secrets or credentials added
-- [ ] CSV upload size limits respected
-- [ ] Input validation reviewed
-- [ ] CSP headers intact
+## Verification
+- [ ] `npm test` (Vitest) passes with 0 failures
+- [ ] `npm run build` (`tsc --noEmit && vite build`) compiles cleanly with 0 errors
+- [ ] `npm audit --omit=optional --audit-level=moderate` passes
+- [ ] CSP in `index.html` retains `script-src 'self'` without third-party scripts

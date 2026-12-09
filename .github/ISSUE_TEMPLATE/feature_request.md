@@ -1,23 +1,14 @@
 ---
 name: Feature request
-about: Suggest an idea for Customer Churn Prediction
-title: "[FEATURE] "
-labels: ["enhancement"]
-assignees: ""
+about: Suggest an enhancement to models, charts, CSV validation, or UI
+title: "[Feature]: "
+labels: enhancement
 ---
 
-## Problem
+## Overview
+Describe the feature or modeling improvement and its educational value.
 
-Is your feature request related to a problem? Please describe.
-
-## Proposed solution
-
-A clear and concise description of what you want to happen.
-
-## Alternatives considered
-
-A clear and concise description of any alternative solutions or features you've considered.
-
-## Additional context
-
-Add any other context about the feature request here.
+## Constraints
+- Preserves zero-backend browser privacy
+- Maintains leak-free training-only imputation/scaling
+- Includes Vitest unit tests
