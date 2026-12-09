@@ -1,5 +1,11 @@
 node_modules/
 dist/
 .vite/
+coverage/
 .DS_Store
+Thumbs.db
 *.log
+.env
+.env.*
+.env.local
+*.local
