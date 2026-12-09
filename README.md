@@ -5,7 +5,7 @@
 [![Vitest](https://img.shields.io/badge/Vitest-5.x-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Live GitHub Pages site:** <https://deepnayan832.github.io/customer-churn-prediction/>
+**Browser-only customer churn analytics and model comparison lab**
 
 An interactive, **100% browser-only** machine learning observatory that trains and compares explainable churn classification models directly in the browser on the bundled IBM Telco Customer Churn sample (`7,043` records) or any user-uploaded compatible CSV file — with zero backend, zero API keys, and zero network upload of user data.
 
