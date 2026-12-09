@@ -1,5 +1,26 @@
+# Dependencies
 node_modules/
+
+# Build output
 dist/
-.vite/
-.DS_Store
+dist-ssr/
+
+# Coverage & test artifacts
+coverage/
+.vitest/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
 *.log
+npm-debug.log*
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
