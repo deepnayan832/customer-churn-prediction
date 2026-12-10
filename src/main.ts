@@ -169,10 +169,15 @@ function handlePrediction(form: HTMLFormElement): void {
 }
 
 async function handleFile(file: File): Promise<void> {
+  if (state.loading) return;
+  state.loading = true;
+  state.message = "Reading CSV locally…";
+  renderDashboard(root, state);
   try {
     const dataset = await parseCsvFile(file);
     state.dataset = dataset;
     state.trained = null;
+    state.formError = "";
     state.selected = "logistic";
     state.threshold = 0.5;
     state.error = "";
@@ -181,6 +186,7 @@ async function handleFile(file: File): Promise<void> {
       (dataset.duplicateIds ? "; removed " + dataset.duplicateIds + " duplicate IDs." : ".");
     await train();
   } catch (error) {
+    state.loading = false;
     state.message =
       "CSV was not loaded: " +
       (error instanceof Error ? error.message : "The file could not be read.");
@@ -208,6 +214,25 @@ root.addEventListener("click", (event) => {
     state.predictionRow = null;
     state.formError = "";
     void train();
+  } else if (button.dataset.action === "fill-churn" || button.dataset.action === "fill-retained") {
+    const targetLabel = button.dataset.action === "fill-churn" ? "Yes" : "No";
+    const sample = state.dataset.rows.find((row) =>
+      row.churn === targetLabel && FEATURE_COLUMNS.every((column) => row.values[column].trim() !== ""),
+    );
+    const form = root.querySelector<HTMLFormElement>("#customer-form");
+    if (!sample || !form) {
+      showPredictionError("No complete sample row is available for that label in the current dataset.");
+      return;
+    }
+    for (const column of FEATURE_COLUMNS) {
+      const control = form.elements.namedItem(column);
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) {
+        control.value = sample.values[column];
+      }
+    }
+    state.formError = "";
+    showPredictionError("");
+    handlePrediction(form);
   }
 });
 
@@ -218,7 +243,17 @@ root.addEventListener("change", (event) => {
     if (file) void handleFile(file);
   } else if (target instanceof HTMLSelectElement && target.id === "model-choice") {
     state.selected = target.value as ModelKey;
+    const form = root.querySelector<HTMLFormElement>("#customer-form");
+    const draft = form ? new FormData(form) : null;
     renderDashboard(root, state);
+    const nextForm = root.querySelector<HTMLFormElement>("#customer-form");
+    for (const [name, value] of draft ?? []) {
+      const control = nextForm?.elements.namedItem(name);
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) {
+        control.value = String(value);
+      }
+    }
+    root.querySelector<HTMLElement>("#model-choice")?.focus();
   }
 });
 

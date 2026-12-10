@@ -9,7 +9,6 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
     "vitest": "^5.1.0"
