@@ -136,6 +136,17 @@ describe("CSV dataset parsing", () => {
     await expect(parseCsvFile(file)).rejects.toThrow(/no larger than 10 MB/);
   });
 
+  it("limits categorical levels before dense encoding", () => {
+    const rows = Array.from({ length: 129 }, (_, index) => {
+      const customer = row(index);
+      customer.values.Contract = "Contract " + index;
+      return customer;
+    });
+    expect(() => parseDataset(datasetText(rows), "high cardinality")).toThrow(
+      /too many categorical values/,
+    );
+  });
+
   it("rejects datasets with too many rows", () => {
     const header = [...FEATURE_COLUMNS, "Churn"].join(",");
     const rows = Array.from({ length: 100_001 }, () => "x");

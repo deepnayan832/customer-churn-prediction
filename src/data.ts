@@ -33,6 +33,7 @@ export const CATEGORICAL_COLUMNS = FEATURE_COLUMNS.filter(
 export const REQUIRED_COLUMNS = [...FEATURE_COLUMNS, "Churn"];
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const MAX_DATA_ROWS = 100_000;
+const MAX_CATEGORY_LEVELS = 128;
 
 export const FEATURE_LABELS: Record<FeatureColumn, string> = {
   gender: "Gender",
@@ -189,6 +190,8 @@ export function parseDataset(text: string, source: string): Dataset {
   const seenIds = new Set<string>();
   const rows: Customer[] = [];
   let duplicateIds = 0;
+  let categoryLevels = 0;
+  const categories = new Map(CATEGORICAL_COLUMNS.map((column) => [column, new Set<string>()]));
   const missing: Record<string, number> = Object.fromEntries(
     headers.map((header) => [header, 0]),
   );
@@ -246,6 +249,16 @@ export function parseDataset(text: string, source: string): Dataset {
     const customerValues = Object.fromEntries(
       FEATURE_COLUMNS.map((column) => [column, byHeader[column] ?? ""]),
     ) as CustomerValues;
+
+    for (const [column, levels] of categories) {
+      const value = customerValues[column];
+      if (!value || levels.has(value)) continue;
+      levels.add(value);
+      categoryLevels += 1;
+      if (categoryLevels > MAX_CATEGORY_LEVELS) {
+        throw new Error("The CSV has too many categorical values. Use at most 128 distinct levels across categorical columns.");
+      }
+    }
 
     rows.push({
       values: customerValues,

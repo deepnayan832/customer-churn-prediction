@@ -265,7 +265,7 @@ function schemaTable(): string {
   );
 }
 
-function predictionField(column: FeatureColumn, dataset: Dataset): string {
+function predictionField(column: FeatureColumn, dataset: Dataset, currentValue = ""): string {
   const label = FEATURE_LABELS[column];
   const id = "customer-" + column;
   if (CATEGORICAL_COLUMNS.includes(column)) {
@@ -278,7 +278,9 @@ function predictionField(column: FeatureColumn, dataset: Dataset): string {
       '</span><select id="' + id + '" name="' + column + '" required>' +
       '<option value="">Choose a value</option>' +
       options.map((option) =>
-        '<option value="' + escapeHtml(option) + '">' + escapeHtml(option) + "</option>",
+        '<option value="' + escapeHtml(option) + '"' +
+        (option === currentValue ? " selected" : "") +
+        ">" + escapeHtml(option) + "</option>",
       ).join("") +
       "</select></label>"
     );
@@ -290,7 +292,7 @@ function predictionField(column: FeatureColumn, dataset: Dataset): string {
     '<small>' + note + '</small></span><input id="' + id + '" name="' + column +
     '" type="number" min="0" ' +
     (column === "SeniorCitizen" ? 'max="1" ' : "") +
-    'step="' + step + '" required></label>'
+    'step="' + step + '" value="' + escapeHtml(currentValue) + '" required></label>'
   );
 }
 
@@ -484,9 +486,11 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
   const averageTenure = mean(rows, "tenure");
   const averageCharges = mean(rows, "MonthlyCharges");
   const missingCells = Object.values(state.dataset.missing).reduce((sum, value) => sum + value, 0);
+  const unavailable = state.loading ? " disabled" : "";
   root.innerHTML =
-    '<header class="topbar"><a class="brand" href="#top" aria-label="Customer Churn Prediction home"><span class="brand-mark">C</span><span>Churn<span class="brand-light">Lab</span><small>MODEL OBSERVATORY</small></span></a><nav aria-label="Main navigation"><a href="#overview">Overview</a><a href="#dataset">Dataset</a><a href="#models">Model lab</a><a href="#predict">Predict</a></nav><div class="topbar-actions"><span class="privacy-chip"><span></span>Runs in your browser</span><button class="button quiet" type="button" data-action="reset">Reset demo</button></div></header>' +
-    '<main id="main" class="page-shell"><section id="top" class="hero"><div class="hero-copy"><span class="eyebrow">CUSTOMER CHURN PREDICTION · 3D OBSERVATORY</span><h1>See the signals.<br><span>Test the models.</span></h1><p>Explore churn patterns, compare explainable classifiers, and score customer profiles with real-time 3D cohort dynamics. Uploaded CSV stays strictly in your browser.</p><div class="hero-actions"><a class="button primary" href="#models">Start analysis <span aria-hidden="true">↘</span></a><button class="button secondary" type="button" data-action="upload">Import CSV</button><input id="csv-file" type="file" accept=".csv,text/csv" hidden><span class="format-note">CSV · no server upload</span></div><aside class="source-card" style="margin-top:20px"><div class="source-icon">▤</div><div><span class="eyebrow">CURRENT DATA</span><h2>' + escapeHtml(state.dataset.source) + '</h2><p>Fictional telecom sample · ' + integerFormat.format(rows.length) + ' unique rows</p><a href="#dataset">Inspect source and data quality <span aria-hidden="true">→</span></a></div><span class="source-dot"></span></aside></div><div class="hero-3d-wrapper" id="retention-3d-mount"><div class="hero-3d-badge"><span class="live-dot"></span><span>3D COHORT DYNAMICS</span></div><div class="hero-3d-stats"><div class="stat-pill"><span>Retained Cohort</span><strong>' + percent(1 - churnRate) + '</strong></div><div class="stat-pill churn"><span>At-Risk / Churn</span><strong>' + percent(churnRate) + '</strong></div></div></div></section>' +
+    '<a class="skip-link" href="#main">Skip to main content</a>' +
+    '<header class="topbar"><a class="brand" href="#top" aria-label="Customer Churn Prediction home"><span class="brand-mark">C</span><span>Churn<span class="brand-light">Lab</span><small>MODEL OBSERVATORY</small></span></a><nav aria-label="Main navigation"><a href="#overview">Overview</a><a href="#dataset">Dataset</a><a href="#models">Model lab</a><a href="#predict">Predict</a></nav><div class="topbar-actions"><span class="privacy-chip"><span></span>Runs in your browser</span><button class="button quiet" type="button" data-action="reset"' + (state.defaultDataset.rows.length ? unavailable : " disabled") + '>Reset demo</button></div></header>' +
+    '<main id="main" class="page-shell"><section id="top" class="hero"><div class="hero-copy"><span class="eyebrow">CUSTOMER CHURN PREDICTION · 3D OBSERVATORY</span><h1>See the signals.<br><span>Test the models.</span></h1><p>Explore churn patterns, compare explainable classifiers, and score customer profiles with a cohort chart based on loaded labels. Uploaded CSV stays strictly in your browser.</p><div class="hero-actions"><a class="button primary" href="#models">Start analysis <span aria-hidden="true">↘</span></a><button class="button secondary" type="button" data-action="upload"' + unavailable + '>Import CSV</button><input id="csv-file" type="file" accept=".csv,text/csv" hidden><span class="format-note">CSV · no server upload</span></div><aside class="source-card" style="margin-top:20px"><div class="source-icon">▤</div><div><span class="eyebrow">CURRENT DATA</span><h2>' + escapeHtml(state.dataset.source) + '</h2><p>Loaded locally · ' + integerFormat.format(rows.length) + ' unique rows</p><a href="#dataset">Inspect source and data quality <span aria-hidden="true">→</span></a></div><span class="source-dot"></span></aside></div><div class="hero-3d-wrapper" id="retention-3d-mount"><div class="hero-3d-badge"><span class="live-dot"></span><span>3D COHORT DYNAMICS</span></div><div class="hero-3d-stats"><div class="stat-pill"><span>Retained Cohort</span><strong>' + percent(1 - churnRate) + '</strong></div><div class="stat-pill churn"><span>Observed Churn</span><strong>' + percent(churnRate) + '</strong></div></div></div></section>' +
     (state.message ? '<p class="status-banner" role="status">' + escapeHtml(state.message) + "</p>" : "") +
     '<section id="overview" class="section-block"><div class="section-head"><div><span class="eyebrow">AT A GLANCE</span><h2>Customer overview</h2></div><span class="population-note">Population: currently loaded rows</span></div><div class="stats-grid">' +
     statCard("Customers analyzed", integerFormat.format(rows.length), state.dataset.hasCustomerId ? "After duplicate ID checks" : "Imported rows") +
@@ -503,7 +507,7 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
     tenureChart(rows) + "</article>" +
     '<article class="panel"><div class="panel-heading"><div><span class="eyebrow">BILLING SNAPSHOT</span><h3>Monthly charges</h3><p>Average by observed Churn label</p></div></div>' +
     chargesChart(rows) + "</article></div><p class=\"data-caveat\">Charts describe associations in the currently loaded cross-sectional sample; they do not establish why customers leave.</p></section>" +
-    '<section id="dataset" class="section-block"><div class="section-head"><div><span class="eyebrow">DATA EXPLORER</span><h2>Inspect the dataset</h2></div><button class="button secondary" type="button" data-action="upload">Choose a CSV file</button></div><div class="data-grid"><article class="panel"><div class="panel-heading"><div><span class="eyebrow">DATA QUALITY</span><h3>What was loaded</h3><p>' +
+    '<section id="dataset" class="section-block"><div class="section-head"><div><span class="eyebrow">DATA EXPLORER</span><h2>Inspect the dataset</h2></div><button class="button secondary" type="button" data-action="upload"' + unavailable + '>Choose a CSV file</button></div><div class="data-grid"><article class="panel"><div class="panel-heading"><div><span class="eyebrow">DATA QUALITY</span><h3>What was loaded</h3><p>' +
     integerFormat.format(rows.length) + " rows · " + integerFormat.format(state.dataset.headers.length) +
     " columns · " + integerFormat.format(missingCells) + " blank cells</p></div></div>" +
     missingReport(state.dataset) +
@@ -520,8 +524,10 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
       ? '<p class="error-banner" role="alert">' + escapeHtml(state.error) + "</p>"
       : "") +
     modelLab(state) + "</section>" +
-    '<section id="predict" class="section-block"><div class="section-head"><div><span class="eyebrow">CUSTOMER-LEVEL DEMO</span><h2>Estimate a churn probability</h2><p class="section-description">Enter all supported feature values; customerID is never used as a model input.</p></div></div><div class="prediction-layout"><form id="customer-form" class="panel prediction-form"><div class="panel-heading"><div><span class="eyebrow">MODEL INPUTS</span><h3>Customer profile</h3><p>Values must match the loaded dataset schema.</p></div></div><div class="form-grid">' +
-    FEATURE_COLUMNS.map((column) => predictionField(column, state.dataset)).join("") +
+    '<section id="predict" class="section-block"><div class="section-head"><div><span class="eyebrow">CUSTOMER-LEVEL DEMO</span><h2>Estimate a churn probability</h2><p class="section-description">Enter all supported feature values or load a sample profile from the active dataset; customerID is never used as a model input.</p></div></div><div class="prediction-layout"><form id="customer-form" class="panel prediction-form"><div class="panel-heading"><div><span class="eyebrow">MODEL INPUTS</span><h3>Customer profile</h3><p>Values must match the loaded dataset schema.</p></div></div><div class="hero-actions" style="margin-bottom:14px"><button class="button secondary" type="button" data-action="fill-churn" ' +
+    (!state.trained || state.loading ? "disabled" : "") + '>Load churn sample</button><button class="button secondary" type="button" data-action="fill-retained" ' +
+    (!state.trained || state.loading ? "disabled" : "") + '>Load retained sample</button></div><div class="form-grid">' +
+    FEATURE_COLUMNS.map((column) => predictionField(column, state.dataset, state.predictionRow?.values[column] ?? "")).join("") +
     '</div><p id="form-error" class="error-banner" role="alert">' + escapeHtml(state.formError) +
     '</p><button class="button primary full-width" type="submit" ' +
     (!state.trained || state.loading ? "disabled" : "") + ">Estimate churn risk</button><p class=\"small-note\">A score is an estimate, not proof of future behavior. Do not make consequential decisions solely from a model score.</p></form>" +

@@ -1,135 +1,79 @@
-# Customer Churn Prediction
+# ChurnLab
 
-**Browser-only customer churn analytics and model comparison lab**
+Train two churn classifiers, compare holdout results, and explore individual predictions in a browser. ChurnLab ships with IBM's fictional Telco Customer Churn sample and accepts a compatible local CSV.
 
-An interactive, client-side machine learning observatory for exploring churn patterns in a fictional telecom sample. Trains two classifiers in the browser, evaluates them on held-out data, shows fitted feature signals, and estimates churn probabilities for customer profiles. No backend, no account, no API key, no paid prediction service.
+[Open the GitHub Pages site](https://deepnayan832.github.io/customer-churn-prediction/) · [Build and deployment history](https://github.com/deepnayan832/customer-churn-prediction/actions/workflows/pages.yml) · [MIT license](LICENSE)
 
-<p align="center">
-  <a href="https://deepnayan832.github.io/customer-churn-prediction/" target="_blank">
-    <img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-f43f5e?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Live Demo" />
-  </a>
-  <a href="https://github.com/deepnayan832/customer-churn-prediction/actions/workflows/codeql.yml" target="_blank">
-    <img src="https://img.shields.io/badge/CodeQL-Enabled-181717?style=for-the-badge&logo=github" alt="CodeQL" />
-  </a>
-  <a href="https://github.com/deepnayan832/customer-churn-prediction/actions/workflows/pages.yml" target="_blank">
-    <img src="https://img.shields.io/badge/Pages_Deploy-Enabled-22c55e?style=for-the-badge&logo=githubactions&logoColor=white" alt="Pages Deploy" />
-  </a>
-  <a href="LICENSE" target="_blank">
-    <img src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge" alt="License" />
-  </a>
-</p>
+![ChurnLab dashboard after training on the bundled IBM Telco sample](docs/churnlab.jpg)
 
----
+## Try a model run
 
-## What the app does
+1. Open the lab and let it train Logistic Regression and a shallow Decision Tree on the bundled sample.
+2. Review the dataset preview, missing-value report, and observed churn by contract and tenure.
+3. Compare both models on the held-out test set. Explore the decision threshold against the validation set.
+4. Enter a customer profile or load a complete sample labeled churn or retained. The app shows the selected model's probability, classification, and fitted contributions or decision path.
 
-Customer Churn Prediction runs entirely in the browser. Load the bundled IBM Telco sample (or import your own CSV), train Logistic Regression and Decision Tree classifiers, compare them on a held-out test set, explore fitted feature signals, and estimate churn probability for individual customer profiles. All data and model results live only in the current page state — nothing is uploaded to a server.
+**Import CSV** replaces the active dataset and retrains both models. **Reset demo** restores the IBM sample and clears uploaded rows and derived results. The cohort visualization reflects observed labels in the active dataset and supports reduced motion.
 
-> **Educational boundary:** The two classifiers are educational implementations, not a production model review. The benchmark is a fictional, cross-sectional telecom sample. Predictions are estimates, can be wrong, and should never be the sole basis for consequential customer decisions.
+## Evaluation and data
 
-## Key features
+```mermaid
+flowchart LR
+  A["Bundled sample or local CSV"] --> B["Validate schema and deduplicate IDs"]
+  B --> C["Seeded stratified split"]
+  C --> D["70% training: fit preprocessing and classifiers"]
+  C --> E["15% validation: select by F1, explore threshold"]
+  C --> F["15% test: report final metrics"]
+  D --> E
+  D --> F
+  D --> G["Score a customer profile"]
+```
 
-| Feature | Description |
-|---|---|
-| **Dataset exploration** | Preview, column guide, missing-value report, duplicate-ID handling, local CSV import (capped at 10 MB / 100,000 rows) |
-| **Model training** | Logistic Regression (L2 regularization) and CART Decision Tree (max depth 4, min leaf 30) |
-| **Stratified split** | 70% training / 15% validation / 15% test with fixed seed; model selection on validation only |
-| **Evaluation metrics** | Accuracy, precision, recall, F1, ROC-AUC, per-model confusion matrices — on an untouched test set |
-| **Feature signals** | Model-specific fitted importance (logistic coefficient magnitudes; tree normalized Gini decrease) |
-| **Customer prediction** | Form to estimate churn probability for a customer profile |
-| **Threshold exploration** | Adjust the decision threshold and see validation metrics update (test scores unchanged) |
-| **Privacy by design** | All processing in browser memory; CSV uploads never leave the machine; cleared on reset/reload |
+- Numeric fields are median-imputed and standardized. Categorical values are mode-imputed and one-hot encoded. All preprocessing statistics come from the training split.
+- Logistic Regression uses L2 regularization. The CART Decision Tree uses Gini splits, maximum depth 4, and minimum leaf size 30.
+- The app selects the higher validation F1 at a threshold of 0.50. A tie selects Logistic Regression. Accuracy, precision, recall, F1, ROC-AUC, and confusion matrices describe the separate test set.
+- The sample contains 7,043 rows, including 1,869 labeled churn and 11 missing total charges. [Source dataset](https://github.com/IBM/telco-customer-churn-on-icp4d/blob/master/data/Telco-Customer-Churn.csv) · [IBM dataset license](public/data/IBM-LICENSE)
 
-## Dataset & attribution
+<details>
+<summary>Local CSV requirements</summary>
 
-The bundled file is IBM's [Telco Customer Churn sample dataset](https://github.com/IBM/telco-customer-churn-on-icp4d/blob/master/data/Telco-Customer-Churn.csv), from the [source repository](https://github.com/IBM/telco-customer-churn-on-icp4d). The upstream repository declares the Apache License 2.0; a copy is included at `public/data/IBM-LICENSE`.
+Include the 19 model columns and a `Churn` label of `Yes` or `No`. `customerID` is optional and is excluded from training. The parser keeps the first row for each nonblank ID and reports duplicates. Blank feature cells can be imputed. The app accepts up to 10 MiB, 100,000 rows, and 128 distinct categorical levels across the feature columns.
 
-- 7,043 records; 1,869 `Churn=Yes` labels
-- 11 blank `TotalCharges` values are imputed during training
-- `customerID` is optional for imports and is never a model input
-- Blank numeric cells are imputed; non-numeric, negative, unsupported, or fractional values are rejected with row/column context
+```text
+gender,SeniorCitizen,Partner,Dependents,tenure,PhoneService,MultipleLines,InternetService,OnlineSecurity,OnlineBackup,DeviceProtection,TechSupport,StreamingTV,StreamingMovies,Contract,PaperlessBilling,PaymentMethod,MonthlyCharges,TotalCharges,Churn
+```
 
-Required model fields: `gender`, `SeniorCitizen`, `Partner`, `Dependents`, `tenure`, `PhoneService`, `MultipleLines`, `InternetService`, `OnlineSecurity`, `OnlineBackup`, `DeviceProtection`, `TechSupport`, `StreamingTV`, `StreamingMovies`, `Contract`, `PaperlessBilling`, `PaymentMethod`, `MonthlyCharges`, `TotalCharges`, `Churn`.
+Both labels must have enough observations for the stratified split. The lab reports training failures in the model section.
 
-## Models & evaluation
+</details>
 
-The preprocessing pipeline is fit on training rows only: numeric values are median-imputed and standardized; categories are mode-imputed and one-hot encoded. Validation and test rows are transformed with the fitted training statistics.
+The dataset is a fictional snapshot. Model signals describe associations and predictions carry uncertainty. Use them to learn how classification evaluation works.
 
-- **Logistic Regression:** binary logistic classifier, L2 regularization, stable sigmoid, gradient-descent fitting. Coefficient magnitudes rank fitted signals; signs describe direction in log-odds, not causation.
-- **Decision Tree:** Gini-based CART splitting, maximum depth 4, minimum leaf size 30. Leaf probabilities are the training churn share. Importance is normalized Gini decrease and can favor features with more split points.
+## Develop and verify
 
-Both models are fit on training rows only. The default model is the one with the higher validation F1 at threshold 0.50 (exact ties favor Logistic Regression). The same fitted models are evaluated once on the untouched test set. Threshold exploration updates validation metrics only — test scores are never tuning data.
+Requires Node.js 24 and npm. The stack is TypeScript, Vite, Vitest, CSS, and Canvas 2D.
 
-Precision, recall, F1, and ROC-AUC are shown as undefined when their required denominator or class is absent, rather than being replaced with a misleading zero.
-
-## Development
-
-Requirements: Node.js 24 and npm.
-
-```bash
+```sh
 npm ci
 npm test
 npm run build
 npm run dev
 ```
 
-The built site is written to `dist/`. Vite uses the repository path `/customer-churn-prediction/` for both local development and GitHub Pages builds.
+Open the URL printed by Vite under `/customer-churn-prediction/`. To check the production output, run `npm exec vite preview` after the build. The project requires no environment variables, API keys, or database.
 
-## Deployment
+| Path | Responsibility |
+| --- | --- |
+| `index.html`, `src/main.ts` | Start the app, load the sample, and coordinate training and user actions |
+| `src/data.ts` | Parse and validate CSVs and report data quality |
+| `src/ml.ts` | Fit preprocessing and classifiers, compute metrics, explain results |
+| `src/ui.ts`, `src/3d/` | Render the dashboard and cohort visualization |
+| `tests/` | CSV, model, and app entry-point regression tests |
 
-The workflow in `.github/workflows/pages.yml` runs on pushes to `main` and manual dispatch. It installs Node.js 24 from the lockfile, runs the tests and production build, then deploys `dist/` with the official GitHub Pages actions. It requests only `contents: read`, `pages: write`, and `id-token: write`.
+## Deployment and security
 
-For a new repository, set **Repository → Settings → Pages → Build and deployment → Source → GitHub Actions**. This repository is already configured and deployed at the live URL above.
+The [Pages workflow](.github/workflows/pages.yml) audits dependencies, tests, and builds on pull requests. The deploy job publishes `dist/` from `main`. GitHub Pages uses GitHub Actions as the source and a Vite base of `/customer-churn-prediction/`.
 
-## Security controls
+Uploaded rows and trained models stay in page memory. The app serves scripts from its own origin and escapes imported values when rendering HTML. The project has no server endpoint for uploaded files. See the [security policy](SECURITY.md) for reporting instructions.
 
-- Uploaded CSVs processed locally, capped at 10 MB and 100,000 rows, never sent to a service
-- Restrictive Content Security Policy on the static page
-- User-provided values HTML-escaped before rendering
-- CI runs `npm audit`, pins third-party Actions to immutable commit SHAs, runs CodeQL on pushes/PRs/weekly
-- Dependabot checks npm packages and GitHub Actions weekly
-
-## Project structure
-
-```text
-customer-churn-prediction/
-├── index.html                      # App entry point with importmap (Three.js via unpkg)
-├── favicon.svg
-├── package.json / package-lock.json
-├── tsconfig.json / vite.config.ts
-├── src/
-│   ├── main.ts                     # App state, training orchestration, event wiring
-│   ├── data.ts                     # CSV parsing, dataset validation, feature columns
-│   ├── ml.ts                       # Preprocessing, logistic regression, decision tree, metrics
-│   ├── ui.ts                       # DOM rendering, dashboard, charts
-│   ├── styles.css                  # Design tokens, responsive layout
-│   ├── 3d/RetentionOrbScene.ts     # Three.js retention visualization
-│   ├── 3d/tilt.ts                  # Card tilt interaction
-│   └── vite-env.d.ts
-├── public/data/telco-customer-churn.csv   # Bundled IBM sample dataset
-├── public/data/IBM-LICENSE                     # Upstream dataset license (Apache 2.0)
-├── tests/
-│   ├── data.test.ts                # CSV parsing and dataset validation
-│   ├── ml.test.ts                  # Model training and metrics
-│   └── deployment.test.ts          # Deployment-specific checks
-├── .github/
-│   ├── workflows/codeql.yml        # CodeQL security analysis
-│   ├── workflows/pages.yml         # GitHub Pages deployment
-│   ├── dependabot.yml              # Weekly dependency updates
-│   └── FUNDING.yml
-├── LICENSE                         # MIT (application source)
-├── README.md
-└── liquid-glass-demo.*             # Standalone liquid-glass design exploration
-```
-
-## Technology stack
-
-- **Frontend:** TypeScript, Vite, Vitest (testing)
-- **ML:** Custom client-side implementations (no TensorFlow.js, no scikit-learn port)
-- **Visualization:** Three.js (3D retention orb), Canvas 2D
-- **Styling:** Custom CSS with design tokens, responsive layout, dark/light-ready
-- **Deployment:** GitHub Pages (static), Docker-compatible
-
-## License
-
-The application source code is licensed under the [MIT License](LICENSE). The bundled IBM dataset remains under its upstream Apache License 2.0 — see `public/data/IBM-LICENSE` and the attribution above.
+The app source uses the [MIT License](LICENSE). IBM's bundled dataset retains its [Apache 2.0 license](public/data/IBM-LICENSE).
