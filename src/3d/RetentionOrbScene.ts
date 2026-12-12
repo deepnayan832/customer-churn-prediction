@@ -8,6 +8,8 @@ export class RetentionOrbScene {
   private ctx: CanvasRenderingContext2D | null = null;
   private animId: number | null = null;
   private isVisible = true;
+  private isPaused = false;
+  private hostContainer: HTMLElement;
   private width = 0;
   private height = 0;
   private readonly motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -17,6 +19,7 @@ export class RetentionOrbScene {
   private currentRotY = 0.35;
   private churnRate = 0.265;
   private observer: IntersectionObserver | null = null;
+  private resizeObserver: ResizeObserver | null = null;
   private particles: Array<{
     x: number;
     y: number;
@@ -30,6 +33,7 @@ export class RetentionOrbScene {
   }> = [];
 
   constructor(container: HTMLElement, initialChurnRate = 0.265) {
+    this.hostContainer = container;
     this.churnRate = initialChurnRate;
     this.canvas = document.createElement("canvas");
     this.canvas.className = "retention-3d-canvas";
@@ -42,6 +46,24 @@ export class RetentionOrbScene {
     this.resize();
     this.setupListeners();
     this.syncAnimation();
+  }
+
+  public togglePause(): boolean {
+    this.isPaused = !this.isPaused;
+    this.syncAnimation();
+    return this.isPaused;
+  }
+
+  public isOrbitPaused(): boolean {
+    return this.isPaused || this.motionPreference.matches;
+  }
+
+  public resetView(): void {
+    this.targetRotX = 0.25;
+    this.targetRotY = 0.35;
+    this.currentRotX = 0.25;
+    this.currentRotY = 0.35;
+    this.draw();
   }
 
   public setChurnRate(rate: number): void {
@@ -80,10 +102,17 @@ export class RetentionOrbScene {
   private setupListeners(): void {
     if (!this.ctx) return;
     window.addEventListener("resize", this.resize);
+    document.addEventListener("visibilitychange", this.syncAnimation);
     this.motionPreference.addEventListener("change", this.syncAnimation);
+    this.hostContainer.addEventListener("keydown", this.onKeyDown);
     this.canvas.addEventListener("pointermove", this.onPointerMove, { passive: true });
     this.canvas.addEventListener("pointerleave", this.resetPointer);
     this.canvas.addEventListener("pointercancel", this.resetPointer);
+
+    if ("ResizeObserver" in window) {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(this.hostContainer);
+    }
 
     if ("IntersectionObserver" in window) {
       this.observer = new IntersectionObserver((entries) => {
@@ -95,6 +124,33 @@ export class RetentionOrbScene {
       this.observer.observe(this.canvas);
     }
   }
+
+  private onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      this.targetRotY -= 0.2;
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      this.targetRotY += 0.2;
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      this.targetRotX -= 0.15;
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      this.targetRotX += 0.15;
+    } else if (event.key.toLowerCase() === "r" || event.key === "0") {
+      event.preventDefault();
+      this.resetView();
+      return;
+    } else {
+      return;
+    }
+    if (this.isPaused || this.motionPreference.matches) {
+      this.currentRotX = this.targetRotX;
+      this.currentRotY = this.targetRotY;
+      this.draw();
+    }
+  };
 
   private onPointerMove = (event: PointerEvent): void => {
     if (this.motionPreference.matches) return;
@@ -123,11 +179,14 @@ export class RetentionOrbScene {
   };
 
   private syncAnimation = (): void => {
-    if (this.isVisible && !this.motionPreference.matches) {
+    if (this.isVisible && !document.hidden && !this.isPaused && !this.motionPreference.matches) {
       if (this.ctx && this.animId === null) this.start();
-    } else if (this.animId !== null) {
-      cancelAnimationFrame(this.animId);
-      this.animId = null;
+    } else {
+      if (this.animId !== null) {
+        cancelAnimationFrame(this.animId);
+        this.animId = null;
+      }
+      this.draw();
     }
   };
 
@@ -295,10 +354,16 @@ export class RetentionOrbScene {
     this.isVisible = false;
     this.syncAnimation();
     window.removeEventListener("resize", this.resize);
+    document.removeEventListener("visibilitychange", this.syncAnimation);
     this.motionPreference.removeEventListener("change", this.syncAnimation);
+    this.hostContainer.removeEventListener("keydown", this.onKeyDown);
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
     this.canvas.removeEventListener("pointerleave", this.resetPointer);
     this.canvas.removeEventListener("pointercancel", this.resetPointer);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;

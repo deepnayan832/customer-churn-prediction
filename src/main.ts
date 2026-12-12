@@ -19,13 +19,48 @@ import {
   transformRows,
 } from "./ml";
 import {
+  buildEvaluationCsv,
+  presetCustomerProfile,
   renderDashboard,
+  resetOrbScene,
+  toggleOrbMotion,
   updateThresholdView,
   type CandidateResult,
   type DashboardState,
   type ModelKey,
   type TrainedResults,
 } from "./ui";
+
+function getInitialTheme(): "light" | "dark" {
+  try {
+    return window.localStorage.getItem("churnlab-theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function applyTheme(theme: "light" | "dark"): void {
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = theme === "dark" ? "#08111d" : "#0f766e";
+  try {
+    window.localStorage.setItem("churnlab-theme", theme);
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+function triggerDownload(filename: string, content: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 const root = (() => {
   const element = document.querySelector<HTMLElement>("#app");
@@ -44,7 +79,10 @@ const state: DashboardState = {
   message: "",
   predictionRow: null,
   formError: "",
+  theme: getInitialTheme(),
 };
+
+applyTheme(state.theme ?? "light");
 
 function labelsFor(rows: Customer[]): boolean[] {
   return churnTargets(rows);
@@ -107,7 +145,9 @@ function trainCandidates(dataset: Dataset): TrainedResults {
 }
 
 async function nextPaint(): Promise<void> {
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => window.setTimeout(resolve, 0)),
+  );
 }
 
 async function train(): Promise<void> {
@@ -191,6 +231,21 @@ async function handleFile(file: File): Promise<void> {
 root.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
+
+  const presetButton = target.closest<HTMLButtonElement>("[data-preset]");
+  if (presetButton) {
+    const variant = presetButton.dataset.preset as "high-risk" | "loyal" | "balanced" | undefined;
+    if (variant) {
+      const profile = presetCustomerProfile(state.dataset, variant);
+      if (profile) {
+        state.predictionRow = profile;
+        state.formError = "";
+        renderDashboard(root, state);
+      }
+    }
+    return;
+  }
+
   const button = target.closest<HTMLButtonElement>("[data-action]");
   if (!button || button.disabled) return;
 
@@ -198,6 +253,41 @@ root.addEventListener("click", (event) => {
     root.querySelector<HTMLInputElement>("#csv-file")?.click();
   } else if (button.dataset.action === "train") {
     void train();
+  } else if (button.dataset.action === "toggle-theme") {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    applyTheme(state.theme);
+    renderDashboard(root, state);
+  } else if (button.dataset.action === "orb-pause") {
+    const paused = toggleOrbMotion();
+    button.textContent = paused ? "Resume" : "Pause";
+    button.setAttribute("aria-pressed", String(paused));
+  } else if (button.dataset.action === "orb-reset") {
+    resetOrbScene();
+  } else if (button.dataset.action === "export-csv" && state.trained) {
+    const csv = buildEvaluationCsv(
+      state.trained,
+      state.predictionRow
+        ? { row: state.predictionRow, selected: state.selected, threshold: state.threshold }
+        : undefined,
+    );
+    triggerDownload("churnlab-evaluation.csv", csv, "text/csv;charset=utf-8");
+  } else if (button.dataset.action === "export-json" && state.trained) {
+    const payload = {
+      source: state.dataset.source,
+      runDate: state.trained.runDate,
+      split: {
+        train: state.trained.trainCount,
+        validation: state.trained.validationCount,
+        test: state.trained.testCount,
+      },
+      selectedModel: state.selected,
+      threshold: state.threshold,
+      testMetrics: {
+        logistic: state.trained.logistic.testMetrics,
+        tree: state.trained.tree.testMetrics,
+      },
+    };
+    triggerDownload("churnlab-evaluation.json", JSON.stringify(payload, null, 2), "application/json");
   } else if (button.dataset.action === "reset") {
     state.dataset = state.defaultDataset;
     state.trained = null;

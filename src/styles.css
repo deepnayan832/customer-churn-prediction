@@ -1,5 +1,5 @@
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #142237;
   background: #f3f6fa;
   font-synthesis: none;
@@ -31,6 +31,7 @@ html {
 body {
   margin: 0;
   min-width: 320px;
+  overflow-x: clip;
   background:
     radial-gradient(ellipse at 11% -15%, rgba(52, 156, 155, 0.075), transparent 32rem),
     var(--canvas);
@@ -1885,10 +1886,19 @@ summary:focus-visible {
   touch-action: pan-y pinch-zoom;
 }
 
-.hero-3d-badge {
+.hero-3d-top {
   position: absolute;
   top: 16px;
-  left: 20px;
+  left: 18px;
+  right: 18px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hero-3d-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1902,7 +1912,36 @@ summary:focus-visible {
   color: var(--teal);
   backdrop-filter: blur(8px);
   box-shadow: 0 4px 12px rgba(8, 145, 137, 0.08);
-  z-index: 2;
+}
+
+.orb-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.orb-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.92);
+  color: #142237;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.orb-btn:hover {
+  border-color: var(--teal);
+  color: var(--teal-dark);
+}
+
+.export-actions,
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .live-dot {
@@ -2001,14 +2040,205 @@ summary:focus-visible {
 }
 
 @media (max-width: 520px) {
-  .hero-3d-wrapper {
-    padding-block: 8px 40px;
+  .topbar .privacy-chip {
+    display: none;
   }
-
+  .hero-3d-wrapper {
+    padding: 14px;
+    gap: 10px;
+    min-height: 290px;
+    justify-content: space-between;
+  }
+  .hero-3d-top {
+    order: 1;
+    flex-wrap: wrap;
+  }
+  .retention-3d-canvas {
+    order: 2;
+    height: 210px;
+  }
   .hero-3d-stats {
+    order: 3;
     flex-direction: column;
     gap: 8px;
   }
+  .hero-3d-top,
+  .hero-3d-stats {
+    position: static;
+    width: 100%;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+  }
+}
+
+/* Dark Theme High-Contrast Overrides (WCAG 2.2 AA) */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #eef4fa;
+  --muted: #a6b7cb;
+  --line: #233348;
+  --panel: #0f1a2b;
+  --canvas: #08111d;
+  --teal: #2dd4bf;
+  --teal-dark: #5eead4;
+  --teal-soft: rgba(45, 212, 191, 0.14);
+  --coral: #fb7185;
+  --coral-soft: rgba(251, 113, 133, 0.14);
+  --navy: #0c1727;
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+html[data-theme="dark"] body {
+  background:
+    radial-gradient(ellipse at 12% -10%, rgba(45, 212, 191, 0.12), transparent 34rem),
+    radial-gradient(ellipse at 90% 10%, rgba(56, 189, 248, 0.09), transparent 30rem),
+    var(--canvas);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .topbar {
+  background: rgba(8, 17, 29, 0.9);
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .topbar nav {
+  border-top-color: var(--line);
+}
+
+html[data-theme="dark"] .topbar nav a,
+html[data-theme="dark"] .button.quiet {
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .privacy-chip {
+  background: #132237;
+  border-color: #29415d;
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .hero h1,
+html[data-theme="dark"] .section-head h2,
+html[data-theme="dark"] .panel h3,
+html[data-theme="dark"] .subpanel h3,
+html[data-theme="dark"] .model-card h3,
+html[data-theme="dark"] .source-card h2,
+html[data-theme="dark"] .stat-value,
+html[data-theme="dark"] .metric-cell strong,
+html[data-theme="dark"] .threshold-metrics strong {
+  color: #f8fafc;
+}
+
+html[data-theme="dark"] .hero-copy > p,
+html[data-theme="dark"] .eyebrow,
+html[data-theme="dark"] .live-tag,
+html[data-theme="dark"] .model-tag,
+html[data-theme="dark"] .preview-count,
+html[data-theme="dark"] .small-note,
+html[data-theme="dark"] .section-description {
+  color: #a6b7cb;
+}
+
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .stat-card.accent,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .subpanel,
+html[data-theme="dark"] .model-card,
+html[data-theme="dark"] .model-overview,
+html[data-theme="dark"] .source-card,
+html[data-theme="dark"] .method-grid article,
+html[data-theme="dark"] .schema-details,
+html[data-theme="dark"] .prediction-placeholder,
+html[data-theme="dark"] .prediction-result,
+html[data-theme="dark"] .hero-3d-wrapper,
+html[data-theme="dark"] .footer {
+  background: linear-gradient(145deg, rgba(16, 29, 48, 0.94), rgba(11, 20, 34, 0.92));
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .prediction-result.risk {
+  background: linear-gradient(145deg, rgba(44, 21, 29, 0.92), rgba(20, 18, 28, 0.92));
+  border-color: rgba(251, 113, 133, 0.35);
+}
+
+html[data-theme="dark"] .selection-note,
+html[data-theme="dark"] .status-banner {
+  background: #122637;
+  border-color: #24455d;
+  color: #d7e8f5;
+}
+
+html[data-theme="dark"] .metric-cell,
+html[data-theme="dark"] .threshold-metrics > div,
+html[data-theme="dark"] .matrix-table th,
+html[data-theme="dark"] .matrix-table td,
+html[data-theme="dark"] .data-table th,
+html[data-theme="dark"] .bar-track,
+html[data-theme="dark"] .importance-track,
+html[data-theme="dark"] .quality-pill,
+html[data-theme="dark"] .hero-3d-badge,
+html[data-theme="dark"] .stat-pill {
+  background: #132238;
+  border-color: #273c58;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .data-table td,
+html[data-theme="dark"] .method-grid p,
+html[data-theme="dark"] .panel-heading p {
+  color: #cbd5e1;
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field select,
+html[data-theme="dark"] .model-choice select {
+  background: #0b1625;
+  border-color: #2e4564;
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .button.primary {
+  background: #0d9488;
+  color: #04201d;
+}
+
+html[data-theme="dark"] .button.secondary,
+html[data-theme="dark"] .orb-btn {
+  background: #14243b;
+  border-color: #2f4664;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .button.secondary:hover:not(:disabled),
+html[data-theme="dark"] .orb-btn:hover {
+  background: #1b2f4d;
+  border-color: var(--teal);
+  color: var(--teal-dark);
+}
+
+html[data-theme="dark"] .responsible-use {
+  background: #221d12;
+  border-color: #5b4520;
+  color: #fde68a;
+}
+
+html[data-theme="dark"] .responsible-use span {
+  background: #443114;
+  color: #fcd34d;
+}
+
+html[data-theme="dark"] .footer {
+  border-top-color: var(--line);
+}
+
+html[data-theme="dark"] .footer p,
+html[data-theme="dark"] .footer a {
+  color: #b6c5d8;
 }
 
 @media (prefers-reduced-motion: reduce) {
