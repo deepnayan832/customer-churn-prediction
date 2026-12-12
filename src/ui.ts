@@ -19,6 +19,7 @@ import {
 } from "./ml";
 import { RetentionOrbScene } from "./3d/RetentionOrbScene";
 import { initAll3DTilts } from "./3d/tilt";
+import { DISPLAYED_CONTRACT_LIMIT, largestCohorts, summarizeCohorts, type Cohort } from "./cohorts";
 
 export type ModelKey = "logistic" | "tree";
 
@@ -46,6 +47,7 @@ export interface DashboardState {
   trained: TrainedResults | null;
   selected: ModelKey;
   threshold: number;
+  contract: string | null;
   loading: boolean;
   error: string;
   message: string;
@@ -79,10 +81,6 @@ function modelName(key: ModelKey): string {
   return key === "logistic" ? "Logistic Regression" : "Decision Tree";
 }
 
-function countClass(rows: Customer[], label: "Yes" | "No"): number {
-  return rows.filter((row) => row.churn === label).length;
-}
-
 function mean(rows: Customer[], column: "tenure" | "MonthlyCharges"): number | null {
   const values = rows
     .map((row) => row.values[column].trim())
@@ -103,14 +101,14 @@ function statCard(label: string, value: string, detail: string, tone = ""): stri
   );
 }
 
-function churnRing(rows: Customer[]): string {
-  const churned = countClass(rows, "Yes");
-  const rate = rows.length ? (churned / rows.length) * 100 : 0;
+function churnRing({ customers, churned }: Cohort): string {
+  if (!customers) return '<p class="empty-note">No customer outcomes loaded.</p>';
+  const rate = churned / customers * 100;
   const dash = ((rate / 100) * 276).toFixed(2);
   return (
     '<div class="ring-wrap">' +
     '<svg viewBox="0 0 120 120" role="img" aria-label="' +
-    escapeHtml(rate.toFixed(1) + "% churn among " + integerFormat.format(rows.length) + " loaded customers") +
+    escapeHtml(rate.toFixed(1) + "% churn among " + integerFormat.format(customers) + " loaded customers") +
     '">' +
     '<circle class="ring-track" cx="60" cy="60" r="44"></circle>' +
     '<circle class="ring-value" cx="60" cy="60" r="44" stroke-dasharray="' +
@@ -121,31 +119,57 @@ function churnRing(rows: Customer[]): string {
   );
 }
 
-function contractChart(rows: Customer[]): string {
-  const groups = new Map<string, Customer[]>();
-  for (const row of rows) {
-    const contract = row.values.Contract.trim() || "(missing)";
-    groups.set(contract, [...(groups.get(contract) ?? []), row]);
-  }
-  const bars = [...groups.entries()]
-    .map(([label, members]) => ({
+function contractChart(cohorts: ReturnType<typeof largestCohorts>, totalGroups: number): string {
+  const bars = cohorts
+    .map(([label, { customers, churned }]) => ({
       label,
-      members,
-      rate: members.filter((row) => row.churn === "Yes").length / members.length,
+      customers,
+      rate: churned / customers,
     }))
     .sort((left, right) => right.rate - left.rate);
   if (!bars.length) return '<p class="empty-note">No contract values to chart.</p>';
   return (
     '<div class="bar-chart" aria-label="Churn rate by contract type">' +
-    bars.map(({ label, members, rate }) =>
+    bars.map(({ label, customers, rate }) =>
       '<div class="bar-row"><div class="bar-caption"><span>' +
-      escapeHtml(label) + '</span><span>' + percent(rate) + " <small>· " +
-      integerFormat.format(members.length) + " customers</small></span></div>" +
+      escapeHtml(label || "No contract recorded") + '</span><span>' + percent(rate) + " <small>· " +
+      integerFormat.format(customers) + " customers</small></span></div>" +
       '<div class="bar-track"><div class="bar-fill" style="width:' +
       Math.min(100, Math.max(0, rate * 100)).toFixed(2) + '%"></div></div></div>',
     ).join("") +
-    "</div>"
+    "</div>" + (totalGroups > DISPLAYED_CONTRACT_LIMIT
+      ? '<p class="chart-footnote">Showing the 12 largest contract groups by customer count.</p>'
+      : "")
   );
+}
+
+function cohortStats(cohort: Cohort): string {
+  if (!cohort.customers) return '<p class="small-note">Load a dataset to explore observed churn.</p>';
+  const retained = cohort.customers - cohort.churned;
+  return '<div class="stat-pill"><span>No churn</span><strong>' +
+    integerFormat.format(retained) + " · " + percent(retained / cohort.customers) +
+    '</strong></div><div class="stat-pill churn"><span>Churn</span><strong>' +
+    integerFormat.format(cohort.churned) + " · " + percent(cohort.churned / cohort.customers) + "</strong></div>";
+}
+
+function cohortExplorer(
+  all: Cohort,
+  cohorts: ReturnType<typeof largestCohorts>,
+  selectedIndex: number,
+): string {
+  return '<section class="hero-3d-wrapper" aria-labelledby="cohort-heading">' +
+    '<div class="cohort-header"><div><h2 id="cohort-heading">Contract cohort explorer</h2>' +
+    '<p>Observed labels in the loaded dataset</p></div>' +
+    '<label class="cohort-control" for="cohort-choice">Contract cohort' +
+    '<select id="cohort-choice"' + (cohorts.length ? "" : " disabled") + '>' +
+    '<option value="-1">All customers</option>' +
+    cohorts.map(([label], index) => '<option value="' + index + '"' +
+      (index === selectedIndex ? " selected" : "") + ">" +
+      escapeHtml(label || "No contract recorded") + "</option>").join("") +
+    '</select></label></div><div id="retention-3d-mount"></div>' +
+    '<div id="cohort-stats" class="hero-3d-stats" role="status">' +
+    cohortStats(cohorts[selectedIndex]?.[1] ?? all) + '</div>' +
+    '<p class="cohort-note">The orb illustrates the selected cohort’s label mix.</p></section>';
 }
 
 function tenureChart(rows: Customer[]): string {
@@ -479,14 +503,17 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
   }
 
   const rows = state.dataset.rows;
-  const churnCount = countClass(rows, "Yes");
-  const churnRate = rows.length ? churnCount / rows.length : 0;
+  const { all, contracts } = summarizeCohorts(rows);
+  const cohorts = largestCohorts(contracts);
+  const selectedIndex = cohorts.findIndex(([label]) => label === state.contract);
+  const churnCount = all.churned;
+  const churnRate = rows.length ? churnCount / rows.length : null;
   const averageTenure = mean(rows, "tenure");
   const averageCharges = mean(rows, "MonthlyCharges");
   const missingCells = Object.values(state.dataset.missing).reduce((sum, value) => sum + value, 0);
   root.innerHTML =
     '<header class="topbar"><a class="brand" href="#top" aria-label="Customer Churn Prediction home"><span class="brand-mark">C</span><span>Churn<span class="brand-light">Lab</span><small>MODEL OBSERVATORY</small></span></a><nav aria-label="Main navigation"><a href="#overview">Overview</a><a href="#dataset">Dataset</a><a href="#models">Model lab</a><a href="#predict">Predict</a></nav><div class="topbar-actions"><span class="privacy-chip"><span></span>Runs in your browser</span><button class="button quiet" type="button" data-action="reset">Reset demo</button></div></header>' +
-    '<main id="main" class="page-shell"><section id="top" class="hero"><div class="hero-copy"><span class="eyebrow">CUSTOMER CHURN PREDICTION · 3D OBSERVATORY</span><h1>See the signals.<br><span>Test the models.</span></h1><p>Explore churn patterns, compare explainable classifiers, and score customer profiles with real-time 3D cohort dynamics. Uploaded CSV stays strictly in your browser.</p><div class="hero-actions"><a class="button primary" href="#models">Start analysis <span aria-hidden="true">↘</span></a><button class="button secondary" type="button" data-action="upload">Import CSV</button><input id="csv-file" type="file" accept=".csv,text/csv" hidden><span class="format-note">CSV · no server upload</span></div><aside class="source-card" style="margin-top:20px"><div class="source-icon">▤</div><div><span class="eyebrow">CURRENT DATA</span><h2>' + escapeHtml(state.dataset.source) + '</h2><p>Fictional telecom sample · ' + integerFormat.format(rows.length) + ' unique rows</p><a href="#dataset">Inspect source and data quality <span aria-hidden="true">→</span></a></div><span class="source-dot"></span></aside></div><div class="hero-3d-wrapper" id="retention-3d-mount"><div class="hero-3d-badge"><span class="live-dot"></span><span>3D COHORT DYNAMICS</span></div><div class="hero-3d-stats"><div class="stat-pill"><span>Retained Cohort</span><strong>' + percent(1 - churnRate) + '</strong></div><div class="stat-pill churn"><span>At-Risk / Churn</span><strong>' + percent(churnRate) + '</strong></div></div></div></section>' +
+    '<main id="main-content" class="page-shell" tabindex="-1"><section id="top" class="hero"><div class="hero-copy"><span class="eyebrow">CUSTOMER CHURN PREDICTION · 3D OBSERVATORY</span><h1>See the signals.<br><span>Test the models.</span></h1><p>Explore churn patterns, compare explainable classifiers, and score customer profiles with an interactive 3D cohort view. Uploaded CSV stays strictly in your browser.</p><div class="hero-actions"><a class="button primary" href="#models">Start analysis <span aria-hidden="true">↘</span></a><button class="button secondary" type="button" data-action="upload">Import CSV</button><input id="csv-file" type="file" accept=".csv,text/csv" hidden><span class="format-note">CSV · no server upload</span></div><aside class="source-card" style="margin-top:20px"><div class="source-icon">▤</div><div><span class="eyebrow">CURRENT DATA</span><h2>' + escapeHtml(state.dataset.source) + '</h2><p>' + integerFormat.format(rows.length) + ' loaded rows</p><a href="#dataset">Inspect source and data quality <span aria-hidden="true">→</span></a></div><span class="source-dot"></span></aside></div>' + cohortExplorer(all, cohorts, selectedIndex) + '</section>' +
     (state.message ? '<p class="status-banner" role="status">' + escapeHtml(state.message) + "</p>" : "") +
     '<section id="overview" class="section-block"><div class="section-head"><div><span class="eyebrow">AT A GLANCE</span><h2>Customer overview</h2></div><span class="population-note">Population: currently loaded rows</span></div><div class="stats-grid">' +
     statCard("Customers analyzed", integerFormat.format(rows.length), state.dataset.hasCustomerId ? "After duplicate ID checks" : "Imported rows") +
@@ -494,11 +521,11 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
     statCard("Average tenure", averageTenure === null ? "—" : numberFormat.format(averageTenure) + " mo", "Months with service") +
     statCard("Average monthly charge", averageCharges === null ? "—" : numberFormat.format(averageCharges), "Dataset charge units") +
     "</div><div class=\"analytics-grid\"><article class=\"panel distribution-panel\"><div class=\"panel-heading\"><div><span class=\"eyebrow\">LABEL MIX</span><h3>Churn distribution</h3><p>Observed outcomes in the loaded dataset</p></div></div><div class=\"distribution-content\">" +
-    churnRing(rows) + '<div class="legend"><div><i class="legend-dot churn-dot"></i><span>Churn</span><strong>' +
+    churnRing(all) + '<div class="legend"><div><i class="legend-dot churn-dot"></i><span>Churn</span><strong>' +
     integerFormat.format(churnCount) + '</strong></div><div><i class="legend-dot stable-dot"></i><span>No churn</span><strong>' +
     integerFormat.format(rows.length - churnCount) + "</strong></div></div></div></article>" +
     '<article class="panel"><div class="panel-heading"><div><span class="eyebrow">OBSERVED ASSOCIATION</span><h3>Churn by contract</h3><p>Share labeled Churn within each contract group</p></div></div>' +
-    contractChart(rows) + "</article>" +
+    contractChart(cohorts, contracts.size) + "</article>" +
     '<article class="panel"><div class="panel-heading"><div><span class="eyebrow">TENURE SHAPE</span><h3>Churn across tenure</h3><p>Observed churn rate within each month band</p></div></div>' +
     tenureChart(rows) + "</article>" +
     '<article class="panel"><div class="panel-heading"><div><span class="eyebrow">BILLING SNAPSHOT</span><h3>Monthly charges</h3><p>Average by observed Churn label</p></div></div>' +
@@ -536,8 +563,18 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
     '<footer class="footer"><a class="brand footer-brand" href="#top"><span class="brand-mark">C</span><span>Churn<span class="brand-light">Lab</span></span></a><p>Educational model lab · no external prediction service</p><a href="https://github.com/IBM/telco-customer-churn-on-icp4d" target="_blank" rel="noreferrer">IBM dataset source ↗</a></footer>';
 
   const mount3d = root.querySelector<HTMLElement>("#retention-3d-mount");
-  if (mount3d) {
-    activeRetentionScene = new RetentionOrbScene(mount3d, churnRate);
+  const picker = root.querySelector<HTMLSelectElement>("#cohort-choice");
+  const stats = root.querySelector<HTMLElement>("#cohort-stats");
+  if (mount3d && all.customers) {
+    const cohort = cohorts[selectedIndex]?.[1] ?? all;
+    activeRetentionScene = new RetentionOrbScene(mount3d, cohort.churned / cohort.customers);
+    picker?.addEventListener("change", () => {
+      const selected = cohorts[Number(picker.value)];
+      state.contract = selected?.[0] ?? null;
+      const nextCohort = selected?.[1] ?? all;
+      if (stats) stats.innerHTML = cohortStats(nextCohort);
+      activeRetentionScene?.setChurnRate(nextCohort.churned / nextCohort.customers);
+    });
   }
   activeTiltsCleanup = initAll3DTilts(root);
 }

@@ -287,7 +287,7 @@ summary:focus-visible {
 .hero-copy > p {
   max-width: 610px;
   margin: 0;
-  color: #617087;
+  color: #526176;
   font-size: 15px;
   line-height: 1.75;
 }
@@ -1853,9 +1853,8 @@ summary:focus-visible {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 360px;
+  align-items: stretch;
+  min-width: 0;
   padding: 24px;
   background:
     radial-gradient(ellipse at 50% 40%, rgba(8, 145, 137, 0.12), transparent 70%),
@@ -1885,49 +1884,67 @@ summary:focus-visible {
   touch-action: pan-y pinch-zoom;
 }
 
-.hero-3d-badge {
-  position: absolute;
-  top: 16px;
-  left: 20px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(8, 145, 137, 0.25);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--teal);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 12px rgba(8, 145, 137, 0.08);
-  z-index: 2;
+#retention-3d-mount:empty {
+  display: none;
 }
 
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--teal);
-  box-shadow: 0 0 10px rgba(8, 145, 137, 0.8);
-  animation: pulse-dot 2s infinite ease-in-out;
+.cohort-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
 }
 
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(1.3); }
+.cohort-header h2 {
+  margin: 0;
+  font-size: clamp(1.12rem, 2.6vw, 1.5rem);
+  line-height: 1.18;
+}
+
+.cohort-header p,
+.cohort-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.cohort-control {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.cohort-control select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
 }
 
 .hero-3d-stats {
-  position: absolute;
-  bottom: 16px;
-  left: 20px;
-  right: 20px;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat-pill {
   justify-content: space-between;
-  gap: 12px;
-  z-index: 2;
+  flex-wrap: wrap;
+}
+
+.bar-chart .bar-caption > span:first-child {
+  overflow-wrap: anywhere;
 }
 
 .stat-pill {
@@ -1949,7 +1966,9 @@ summary:focus-visible {
 }
 
 .stat-pill.churn strong {
-  color: var(--coral);
+  /* Darker than --coral: the pill sits on near-white glass, where the
+     decorative coral measured 3.03:1. Keeps the hue, clears WCAG AA. */
+  color: #b23b31;
 }
 
 /* 3D Tilt Card Specular Lighting Effect */
@@ -1995,19 +2014,19 @@ summary:focus-visible {
     grid-template-columns: 1fr;
     gap: 28px;
   }
-  .hero-3d-wrapper {
-    min-height: 310px;
-  }
 }
 
 @media (max-width: 520px) {
   .hero-3d-wrapper {
-    padding-block: 8px 40px;
+    padding: 18px;
   }
 
-  .hero-3d-stats {
-    flex-direction: column;
-    gap: 8px;
+  .cohort-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .retention-3d-canvas {
+    height: 220px;
   }
 }
 

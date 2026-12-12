@@ -37,6 +37,7 @@ Customer Churn Prediction runs entirely in the browser. Load the bundled IBM Tel
 | **Evaluation metrics** | Accuracy, precision, recall, F1, ROC-AUC, per-model confusion matrices — on an untouched test set |
 | **Feature signals** | Model-specific fitted importance (logistic coefficient magnitudes; tree normalized Gini decrease) |
 | **Customer prediction** | Form to estimate churn probability for a customer profile |
+| **Contract cohort explorer** | Interactive 3D orb and observed label mix for each contract cohort, with the 12 largest groups charted |
 | **Threshold exploration** | Adjust the decision threshold and see validation metrics update (test scores unchanged) |
 | **Privacy by design** | All processing in browser memory; CSV uploads never leave the machine; cleared on reset/reload |
 
@@ -102,14 +103,16 @@ customer-churn-prediction/
 │   ├── data.ts                     # CSV parsing, dataset validation, feature columns
 │   ├── ml.ts                       # Preprocessing, logistic regression, decision tree, metrics
 │   ├── ui.ts                       # DOM rendering, dashboard, charts
+│   ├── cohorts.ts                  # Contract cohort aggregation for the explorer
 │   ├── styles.css                  # Design tokens, responsive layout
-│   ├── 3d/RetentionOrbScene.ts     # Three.js retention visualization
+│   ├── 3d/RetentionOrbScene.ts     # Canvas 2D retention orb (no WebGL dependency)
 │   ├── 3d/tilt.ts                  # Card tilt interaction
 │   └── vite-env.d.ts
 ├── public/data/telco-customer-churn.csv   # Bundled IBM sample dataset
 ├── public/data/IBM-LICENSE                     # Upstream dataset license (Apache 2.0)
 ├── tests/
 │   ├── data.test.ts                # CSV parsing and dataset validation
+│   ├── cohorts.test.ts             # Cohort aggregation and chart ordering
 │   ├── ml.test.ts                  # Model training and metrics
 │   └── deployment.test.ts          # Deployment-specific checks
 ├── .github/
