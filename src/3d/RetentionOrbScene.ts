@@ -1,6 +1,7 @@
 /**
  * 3D Customer Retention & Churn Dynamics Scene
- * Canvas projection of 3D positions, with no external dependencies.
+ * Lightweight 3D orbital projection with adaptive performance, visibility pausing,
+ * and reduced-motion accessibility support.
  */
 
 export class RetentionOrbScene {
@@ -10,6 +11,7 @@ export class RetentionOrbScene {
   private isVisible = true;
   private width = 0;
   private height = 0;
+  private elapsed = 0;
   private readonly motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   private targetRotX = 0.25;
   private targetRotY = 0.35;
@@ -51,9 +53,14 @@ export class RetentionOrbScene {
     this.draw();
   }
 
+  private isLowPowerDevice(): boolean {
+    const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency : 8;
+    return window.innerWidth < 640 || (typeof cores === "number" && cores > 0 && cores <= 4);
+  }
+
   private initParticles(): void {
     this.particles = [];
-    const count = 140;
+    const count = this.isLowPowerDevice() ? 84 : 140;
     const churnCount = Math.round(count * this.churnRate);
 
     for (let i = 0; i < count; i++) {
@@ -68,10 +75,10 @@ export class RetentionOrbScene {
         y: 0,
         z: 0,
         radius: isChurn ? 1.8 + Math.random() * 2.2 : 2.0 + Math.random() * 2.5,
-        color: isChurn ? "rgba(232, 109, 98, 0.85)" : "rgba(8, 145, 137, 0.9)",
+        color: isChurn ? "rgba(232, 109, 98, 0.88)" : "rgba(8, 145, 137, 0.92)",
         angle,
         orbitRadius,
-        orbitSpeed: isChurn ? 0.72 : 0.48,
+        orbitSpeed: isChurn ? 0.68 : 0.44,
         isChurn,
       });
     }
@@ -80,6 +87,7 @@ export class RetentionOrbScene {
   private setupListeners(): void {
     if (!this.ctx) return;
     window.addEventListener("resize", this.resize);
+    document.addEventListener("visibilitychange", this.syncAnimation);
     this.motionPreference.addEventListener("change", this.syncAnimation);
     this.canvas.addEventListener("pointermove", this.onPointerMove, { passive: true });
     this.canvas.addEventListener("pointerleave", this.resetPointer);
@@ -102,8 +110,8 @@ export class RetentionOrbScene {
     if (!rect.width || !rect.height) return;
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    this.targetRotY = (x * 2 - 1) * 0.6;
-    this.targetRotX = (1 - y * 2) * 0.4;
+    this.targetRotY = (x * 2 - 1) * 0.65;
+    this.targetRotX = (1 - y * 2) * 0.42;
   };
 
   private resetPointer = (): void => {
@@ -115,7 +123,7 @@ export class RetentionOrbScene {
     if (!this.ctx) return;
     this.width = this.canvas.clientWidth;
     this.height = this.canvas.clientHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.isLowPowerDevice() ? 1.5 : 2);
     this.canvas.width = Math.round(this.width * dpr);
     this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -123,7 +131,8 @@ export class RetentionOrbScene {
   };
 
   private syncAnimation = (): void => {
-    if (this.isVisible && !this.motionPreference.matches) {
+    const shouldAnimate = this.isVisible && !document.hidden && !this.motionPreference.matches;
+    if (shouldAnimate) {
       if (this.ctx && this.animId === null) this.start();
     } else if (this.animId !== null) {
       cancelAnimationFrame(this.animId);
@@ -135,6 +144,10 @@ export class RetentionOrbScene {
     let lastTime = performance.now();
 
     const render = (time: number) => {
+      if (document.hidden || !this.isVisible || this.motionPreference.matches) {
+        this.animId = null;
+        return;
+      }
       const dt = Math.max(0, Math.min((time - lastTime) / 1000, 0.1));
       lastTime = time;
 
@@ -148,10 +161,10 @@ export class RetentionOrbScene {
   }
 
   private update(dt: number): void {
+    this.elapsed += dt;
     this.currentRotX += (this.targetRotX - this.currentRotX) * 0.08;
     this.currentRotY += (this.targetRotY - this.currentRotY) * 0.08;
-
-    this.currentRotY += dt * 0.15;
+    this.currentRotY += dt * 0.14;
 
     for (const p of this.particles) {
       p.angle += p.orbitSpeed * dt;
@@ -167,11 +180,12 @@ export class RetentionOrbScene {
 
   private draw(): void {
     const ctx = this.ctx;
-    if (!ctx) return;
+    if (!ctx || this.width <= 0 || this.height <= 0) return;
 
     const { width, height } = this;
     const cx = width / 2;
     const cy = height / 2;
+    const pulse = 1 + Math.sin(this.elapsed * 1.6) * 0.045;
 
     ctx.clearRect(0, 0, width, height);
 
@@ -180,18 +194,18 @@ export class RetentionOrbScene {
     const cosX = Math.cos(this.currentRotX);
     const sinX = Math.sin(this.currentRotX);
 
-    const coreGrad = ctx.createRadialGradient(cx - 15, cy - 18, 4, cx, cy, 54);
-    coreGrad.addColorStop(0, "rgba(227, 245, 242, 0.95)");
-    coreGrad.addColorStop(0.3, "rgba(8, 145, 137, 0.85)");
-    coreGrad.addColorStop(0.7, "rgba(6, 94, 89, 0.45)");
+    const coreGrad = ctx.createRadialGradient(cx - 15, cy - 18, 4, cx, cy, 56 * pulse);
+    coreGrad.addColorStop(0, "rgba(227, 245, 242, 0.96)");
+    coreGrad.addColorStop(0.32, "rgba(8, 145, 137, 0.86)");
+    coreGrad.addColorStop(0.72, "rgba(6, 94, 89, 0.42)");
     coreGrad.addColorStop(1, "rgba(16, 38, 62, 0)");
 
     ctx.save();
     ctx.fillStyle = coreGrad;
-    ctx.shadowColor = "rgba(8, 145, 137, 0.5)";
-    ctx.shadowBlur = 32;
+    ctx.shadowColor = "rgba(8, 145, 137, 0.48)";
+    ctx.shadowBlur = 32 * pulse;
     ctx.beginPath();
-    ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 48 * pulse, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -295,6 +309,7 @@ export class RetentionOrbScene {
     this.isVisible = false;
     this.syncAnimation();
     window.removeEventListener("resize", this.resize);
+    document.removeEventListener("visibilitychange", this.syncAnimation);
     this.motionPreference.removeEventListener("change", this.syncAnimation);
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
     this.canvas.removeEventListener("pointerleave", this.resetPointer);
