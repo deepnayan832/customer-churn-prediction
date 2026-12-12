@@ -287,7 +287,7 @@ summary:focus-visible {
 .hero-copy > p {
   max-width: 610px;
   margin: 0;
-  color: #617087;
+  color: #526176;
   font-size: 15px;
   line-height: 1.75;
 }
@@ -1966,7 +1966,9 @@ summary:focus-visible {
 }
 
 .stat-pill.churn strong {
-  color: var(--coral);
+  /* Darker than --coral: the pill sits on near-white glass, where the
+     decorative coral measured 3.03:1. Keeps the hue, clears WCAG AA. */
+  color: #b23b31;
 }
 
 /* 3D Tilt Card Specular Lighting Effect */
