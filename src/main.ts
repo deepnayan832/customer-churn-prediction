@@ -38,6 +38,7 @@ const state: DashboardState = {
   defaultDataset: { rows: [], source: "Loading sample", headers: [], hasCustomerId: false, duplicateIds: 0, missing: {} },
   trained: null,
   selected: "logistic",
+  contract: null,
   threshold: 0.5,
   loading: true,
   error: "",
@@ -172,6 +173,7 @@ async function handleFile(file: File): Promise<void> {
   try {
     const dataset = await parseCsvFile(file);
     state.dataset = dataset;
+    state.contract = null;
     state.trained = null;
     state.selected = "logistic";
     state.threshold = 0.5;
@@ -200,6 +202,7 @@ root.addEventListener("click", (event) => {
     void train();
   } else if (button.dataset.action === "reset") {
     state.dataset = state.defaultDataset;
+    state.contract = null;
     state.trained = null;
     state.selected = "logistic";
     state.threshold = 0.5;

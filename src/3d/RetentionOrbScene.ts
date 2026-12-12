@@ -17,7 +17,7 @@ export class RetentionOrbScene {
   private targetRotY = 0.35;
   private currentRotX = 0.25;
   private currentRotY = 0.35;
-  private churnRate = 0.265;
+  private churnRate: number;
   private observer: IntersectionObserver | null = null;
   private particles: Array<{
     x: number;
@@ -31,14 +31,14 @@ export class RetentionOrbScene {
     isChurn: boolean;
   }> = [];
 
-  constructor(container: HTMLElement, initialChurnRate = 0.265) {
+  constructor(container: HTMLElement, initialChurnRate: number) {
     this.churnRate = initialChurnRate;
     this.canvas = document.createElement("canvas");
     this.canvas.className = "retention-3d-canvas";
     this.canvas.setAttribute("aria-hidden", "true");
-    container.appendChild(this.canvas);
-
     this.ctx = this.canvas.getContext("2d", { alpha: true });
+    if (!this.ctx) return;
+    container.appendChild(this.canvas);
     this.initParticles();
     this.update(0);
     this.resize();
