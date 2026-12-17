@@ -37,6 +37,9 @@ Customer Churn Prediction runs entirely in the browser. Load the bundled IBM Tel
 | **Evaluation metrics** | Accuracy, precision, recall, F1, ROC-AUC, per-model confusion matrices — on an untouched test set |
 | **Feature signals** | Model-specific fitted importance (logistic coefficient magnitudes; tree normalized Gini decrease) |
 | **Customer prediction** | Form to estimate churn probability for a customer profile |
+| **Contract cohort explorer** | Interactive 3D orb with Pause/Resume/Reset and keyboard controls showing observed label mix across contract cohorts |
+| **Dark & Light themes** | High-contrast dark and light theme switcher (`data-theme`) persisted locally in browser storage |
+| **CSV metrics export** | Download held-out evaluation metrics and confusion matrix counts as a formula-sanitized CSV file |
 | **Threshold exploration** | Adjust the decision threshold and see validation metrics update (test scores unchanged) |
 | **Privacy by design** | All processing in browser memory; CSV uploads never leave the machine; cleared on reset/reload |
 
@@ -93,24 +96,29 @@ For a new repository, set **Repository → Settings → Pages → Build and depl
 
 ```text
 customer-churn-prediction/
-├── index.html                      # App entry point with importmap (Three.js via unpkg)
+├── index.html                      # App entry point with strict self-only CSP
 ├── favicon.svg
 ├── package.json / package-lock.json
 ├── tsconfig.json / vite.config.ts
 ├── src/
-│   ├── main.ts                     # App state, training orchestration, event wiring
-│   ├── data.ts                     # CSV parsing, dataset validation, feature columns
+│   ├── main.ts                     # App state, theme toggle, training orchestration, CSV export
+│   ├── data.ts                     # CSV parsing, formula-safe export, dataset validation
 │   ├── ml.ts                       # Preprocessing, logistic regression, decision tree, metrics
-│   ├── ui.ts                       # DOM rendering, dashboard, charts
-│   ├── styles.css                  # Design tokens, responsive layout
-│   ├── 3d/RetentionOrbScene.ts     # Three.js retention visualization
+│   ├── ui.ts                       # DOM rendering, dashboard, charts, 3D orb controls
+│   ├── cohorts.ts                  # Contract cohort aggregation for the explorer
+│   ├── styles.css                  # Light/Dark WCAG 2.2 AA design tokens & responsive layout
+│   ├── 3d/RetentionOrbScene.ts     # Interactive 3D particle orbital canvas with keyboard & fallback support
 │   ├── 3d/tilt.ts                  # Card tilt interaction
 │   └── vite-env.d.ts
+├── public/favicon.svg
+├── public/robots.txt / sitemap.xml
 ├── public/data/telco-customer-churn.csv   # Bundled IBM sample dataset
-├── public/data/IBM-LICENSE                     # Upstream dataset license (Apache 2.0)
+├── public/data/IBM-LICENSE                # Upstream dataset license (Apache 2.0)
 ├── tests/
 │   ├── data.test.ts                # CSV parsing and dataset validation
+│   ├── cohorts.test.ts             # Cohort aggregation and chart ordering
 │   ├── ml.test.ts                  # Model training and metrics
+│   ├── ui-security.test.ts         # CSP, XSS/CSV formula injection, a11y & 3D lifecycle
 │   └── deployment.test.ts          # Deployment-specific checks
 ├── .github/
 │   ├── workflows/codeql.yml        # CodeQL security analysis
@@ -118,17 +126,16 @@ customer-churn-prediction/
 │   ├── dependabot.yml              # Weekly dependency updates
 │   └── FUNDING.yml
 ├── LICENSE                         # MIT (application source)
-├── README.md
-└── liquid-glass-demo.*             # Standalone liquid-glass design exploration
+└── README.md
 ```
 
 ## Technology stack
 
-- **Frontend:** TypeScript, Vite, Vitest (testing)
+- **Frontend:** TypeScript, Vite 8.4+, Vitest (testing)
 - **ML:** Custom client-side implementations (no TensorFlow.js, no scikit-learn port)
-- **Visualization:** Three.js (3D retention orb), Canvas 2D
-- **Styling:** Custom CSS with design tokens, responsive layout, dark/light-ready
-- **Deployment:** GitHub Pages (static), Docker-compatible
+- **Visualization:** Custom Canvas 2D/3D particle projection & CSS 3D card tilt (no external CDN scripts)
+- **Styling:** Custom CSS with dark & light WCAG 2.2 AA design tokens and responsive layout
+- **Deployment:** GitHub Pages (static)
 
 ## License
 

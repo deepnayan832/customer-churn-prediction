@@ -143,4 +143,15 @@ describe("CSV dataset parsing", () => {
       /at most 100,000 customer rows/,
     );
   });
+
+  it("bounds category expansion before the model allocates its feature matrix", () => {
+    const many = Array.from({ length: 65 }, (_, index) => {
+      const customer = row(index);
+      customer.values.Contract = "plan-" + index;
+      return customer;
+    });
+    expect(parseDataset(datasetText(many.slice(0, 64)), "test").rows).toHaveLength(64);
+    expect(() => parseDataset(datasetText(many), "test")).toThrow(/Contract.*64/);
+    expect(() => parseCsv("x,".repeat(256) + "y\na,b")).toThrow(/256 columns/);
+  });
 });
