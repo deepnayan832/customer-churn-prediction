@@ -287,7 +287,7 @@ summary:focus-visible {
 .hero-copy > p {
   max-width: 610px;
   margin: 0;
-  color: #617087;
+  color: #526176;
   font-size: 15px;
   line-height: 1.75;
 }
@@ -1853,9 +1853,8 @@ summary:focus-visible {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 360px;
+  align-items: stretch;
+  min-width: 0;
   padding: 24px;
   background:
     radial-gradient(ellipse at 50% 40%, rgba(8, 145, 137, 0.12), transparent 70%),
@@ -1882,52 +1881,140 @@ summary:focus-visible {
   width: 100%;
   height: 280px;
   display: block;
-  touch-action: pan-y pinch-zoom;
+  touch-action: none;
 }
 
-.hero-3d-badge {
-  position: absolute;
-  top: 16px;
-  left: 20px;
+.orb-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.orb-hint {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.orb-controls,
+.section-actions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(8, 145, 137, 0.25);
+  flex-wrap: wrap;
+}
+
+.orb-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--teal);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 12px rgba(8, 145, 137, 0.08);
-  z-index: 2;
+  font-weight: 650;
+  cursor: pointer;
 }
 
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--teal);
-  box-shadow: 0 0 10px rgba(8, 145, 137, 0.8);
-  animation: pulse-dot 2s infinite ease-in-out;
+.orb-btn:hover,
+.orb-btn[aria-pressed="true"] {
+  border-color: var(--teal);
+  color: var(--teal-dark);
+  background: var(--teal-soft);
 }
 
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(1.3); }
+.webgl-fallback {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.theme-toggle {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#retention-3d-mount:empty {
+  display: none;
+}
+
+.cohort-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+}
+
+.cohort-header h2 {
+  margin: 0;
+  font-size: clamp(1.12rem, 2.6vw, 1.5rem);
+  line-height: 1.18;
+}
+
+.cohort-header p,
+.cohort-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.cohort-control {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.cohort-control select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
 }
 
 .hero-3d-stats {
-  position: absolute;
-  bottom: 16px;
-  left: 20px;
-  right: 20px;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat-pill {
   justify-content: space-between;
-  gap: 12px;
-  z-index: 2;
+  flex-wrap: wrap;
+}
+
+.bar-chart .bar-caption > span:first-child {
+  overflow-wrap: anywhere;
 }
 
 .stat-pill {
@@ -1949,7 +2036,9 @@ summary:focus-visible {
 }
 
 .stat-pill.churn strong {
-  color: var(--coral);
+  /* Darker than --coral: the pill sits on near-white glass, where the
+     decorative coral measured 3.03:1. Keeps the hue, clears WCAG AA. */
+  color: #b23b31;
 }
 
 /* 3D Tilt Card Specular Lighting Effect */
@@ -1995,19 +2084,19 @@ summary:focus-visible {
     grid-template-columns: 1fr;
     gap: 28px;
   }
-  .hero-3d-wrapper {
-    min-height: 310px;
-  }
 }
 
 @media (max-width: 520px) {
   .hero-3d-wrapper {
-    padding-block: 8px 40px;
+    padding: 18px;
   }
 
-  .hero-3d-stats {
-    flex-direction: column;
-    gap: 8px;
+  .cohort-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .retention-3d-canvas {
+    height: 220px;
   }
 }
 
@@ -2020,4 +2109,265 @@ summary:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #eef4fa;
+  --muted: #b0c0d4;
+  --line: #233348;
+  --panel: #0f1a2b;
+  --canvas: #08111d;
+  --teal: #2dd4bf;
+  --teal-dark: #5eead4;
+  --teal-soft: rgba(45, 212, 191, 0.14);
+  --coral: #fb7185;
+  --coral-soft: rgba(251, 113, 133, 0.14);
+  --navy: #0c1727;
+  --shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="dark"] body {
+  background:
+    radial-gradient(ellipse at 12% -10%, rgba(45, 212, 191, 0.12), transparent 34rem),
+    radial-gradient(ellipse at 90% 10%, rgba(56, 189, 248, 0.09), transparent 30rem),
+    var(--canvas);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .topbar {
+  background: rgba(8, 17, 29, 0.92);
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .topbar nav {
+  border-top-color: var(--line);
+}
+
+html[data-theme="dark"] .topbar nav a,
+html[data-theme="dark"] .button.quiet {
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .topbar nav a:hover,
+html[data-theme="dark"] .footer a:hover {
+  color: var(--teal-dark);
+}
+
+html[data-theme="dark"] .theme-toggle {
+  border-color: #2f4664;
+  background: #132238;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .button.quiet:hover:not(:disabled),
+html[data-theme="dark"] .theme-toggle:hover:not(:disabled) {
+  background: #1c314d;
+  color: #ffffff;
+  border-color: var(--teal);
+}
+
+html[data-theme="dark"] .privacy-chip {
+  background: #132237;
+  border-color: #29415d;
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .hero h1,
+html[data-theme="dark"] .cohort-header h2,
+html[data-theme="dark"] .section-head h2,
+html[data-theme="dark"] .model-card h3,
+html[data-theme="dark"] .panel-heading h3,
+html[data-theme="dark"] .stat-value,
+html[data-theme="dark"] .metric-cell strong,
+html[data-theme="dark"] .threshold-metrics strong,
+html[data-theme="dark"] .prediction-result h3,
+html[data-theme="dark"] .prediction-result strong {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .hero h1 span,
+html[data-theme="dark"] .hero-copy .eyebrow,
+html[data-theme="dark"] .brand-light,
+html[data-theme="dark"] .method-index,
+html[data-theme="dark"] .source-card a,
+html[data-theme="dark"] .stat-pill strong {
+  color: var(--teal-dark);
+}
+
+html[data-theme="dark"] .stat-pill.churn strong {
+  color: #fda4af;
+}
+
+html[data-theme="dark"] .label-chip.stable,
+html[data-theme="dark"] .selection-check {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+html[data-theme="dark"] .label-chip.churn {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.18);
+}
+
+html[data-theme="dark"] .hero-copy > p,
+html[data-theme="dark"] .eyebrow,
+html[data-theme="dark"] .live-tag,
+html[data-theme="dark"] .model-tag,
+html[data-theme="dark"] .preview-count,
+html[data-theme="dark"] .small-note,
+html[data-theme="dark"] .section-description,
+html[data-theme="dark"] .format-note,
+html[data-theme="dark"] .population-note,
+html[data-theme="dark"] .cohort-header p,
+html[data-theme="dark"] .cohort-note,
+html[data-theme="dark"] .cohort-control,
+html[data-theme="dark"] .orb-hint,
+html[data-theme="dark"] .stat-label,
+html[data-theme="dark"] .stat-detail,
+html[data-theme="dark"] .panel-heading p,
+html[data-theme="dark"] .model-overview p,
+html[data-theme="dark"] .ring-center span,
+html[data-theme="dark"] .legend > div,
+html[data-theme="dark"] .bar-caption small,
+html[data-theme="dark"] .tenure-column small,
+html[data-theme="dark"] .chart-footnote,
+html[data-theme="dark"] .data-caveat,
+html[data-theme="dark"] .upload-guidance p,
+html[data-theme="dark"] .data-table th,
+html[data-theme="dark"] .schema-details summary,
+html[data-theme="dark"] .schema-table td:nth-child(2),
+html[data-theme="dark"] .run-meta,
+html[data-theme="dark"] .selection-note p,
+html[data-theme="dark"] .metric-cell span,
+html[data-theme="dark"] .matrix-table caption,
+html[data-theme="dark"] .matrix-table th,
+html[data-theme="dark"] .range-labels,
+html[data-theme="dark"] .threshold-metrics span,
+html[data-theme="dark"] .importance-list small,
+html[data-theme="dark"] .empty-state p,
+html[data-theme="dark"] .prediction-placeholder p,
+html[data-theme="dark"] .field,
+html[data-theme="dark"] .field small,
+html[data-theme="dark"] .method-grid p,
+html[data-theme="dark"] .missing-list li {
+  color: #b0c0d4;
+}
+
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .stat-card.accent,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .subpanel,
+html[data-theme="dark"] .model-card,
+html[data-theme="dark"] .model-overview,
+html[data-theme="dark"] .source-card,
+html[data-theme="dark"] .method-grid article,
+html[data-theme="dark"] .schema-details,
+html[data-theme="dark"] .prediction-placeholder,
+html[data-theme="dark"] .prediction-result,
+html[data-theme="dark"] .hero-3d-wrapper,
+html[data-theme="dark"] .footer {
+  background: linear-gradient(145deg, rgba(16, 29, 48, 0.94), rgba(11, 20, 34, 0.92));
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .prediction-result.risk {
+  background: linear-gradient(145deg, rgba(44, 21, 29, 0.92), rgba(20, 18, 28, 0.92));
+  border-color: rgba(251, 113, 133, 0.35);
+}
+
+html[data-theme="dark"] .selection-note,
+html[data-theme="dark"] .status-banner {
+  background: #122637;
+  border-color: #24455d;
+  color: #e2eff9;
+}
+
+html[data-theme="dark"] .selection-note p,
+html[data-theme="dark"] .selection-note strong,
+html[data-theme="dark"] .status-banner strong {
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .metric-cell,
+html[data-theme="dark"] .threshold-metrics > div,
+html[data-theme="dark"] .matrix-table th,
+html[data-theme="dark"] .matrix-table td,
+html[data-theme="dark"] .data-table th,
+html[data-theme="dark"] .bar-track,
+html[data-theme="dark"] .importance-track,
+html[data-theme="dark"] .quality-pill,
+html[data-theme="dark"] .model-tag,
+html[data-theme="dark"] .preview-count,
+html[data-theme="dark"] .stat-pill {
+  background: #132238;
+  border-color: #273c58;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .live-tag {
+  background: #102b30;
+  border-color: #215754;
+  color: #5eead4;
+}
+
+html[data-theme="dark"] .data-table td {
+  color: #cbd5e1;
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field select,
+html[data-theme="dark"] .model-choice select,
+html[data-theme="dark"] .cohort-control select {
+  background: #0b1625;
+  border-color: #2e4564;
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .button.primary {
+  background: #14b8a6;
+  color: #04201d;
+}
+
+html[data-theme="dark"] .button.primary:hover:not(:disabled) {
+  background: #2dd4bf;
+  color: #04201d;
+}
+
+html[data-theme="dark"] .button.secondary,
+html[data-theme="dark"] .orb-btn {
+  background: #14243b;
+  border-color: #2f4664;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .button.secondary:hover:not(:disabled),
+html[data-theme="dark"] .orb-btn:hover,
+html[data-theme="dark"] .orb-btn[aria-pressed="true"] {
+  background: #1b2f4d;
+  border-color: var(--teal);
+  color: var(--teal-dark);
+}
+
+html[data-theme="dark"] .responsible-use {
+  background: #221d12;
+  border-color: #5b4520;
+  color: #fde68a;
+}
+
+html[data-theme="dark"] .responsible-use span {
+  background: #443114;
+  color: #fcd34d;
+}
+
+html[data-theme="dark"] .responsible-use p,
+html[data-theme="dark"] .responsible-use strong {
+  color: #fde68a;
+}
+
+html[data-theme="dark"] .footer p,
+html[data-theme="dark"] .footer > a:last-child {
+  color: #b6c5d8;
 }
