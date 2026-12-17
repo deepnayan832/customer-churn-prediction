@@ -2,6 +2,7 @@ import "./styles.css";
 import {
   FEATURE_COLUMNS,
   NUMERIC_COLUMNS,
+  buildCsvReport,
   parseCsvFile,
   parseDataset,
   type Customer,
@@ -33,6 +34,20 @@ const root = (() => {
   return element;
 })();
 
+function initialTheme(): "light" | "dark" {
+  try {
+    return localStorage.getItem("churnlab-theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function applyTheme(theme: "light" | "dark"): void {
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = theme === "dark" ? "#08111d" : "#089189";
+}
+
 const state: DashboardState = {
   dataset: { rows: [], source: "Loading sample", headers: [], hasCustomerId: false, duplicateIds: 0, missing: {} },
   defaultDataset: { rows: [], source: "Loading sample", headers: [], hasCustomerId: false, duplicateIds: 0, missing: {} },
@@ -40,12 +55,14 @@ const state: DashboardState = {
   selected: "logistic",
   contract: null,
   threshold: 0.5,
+  theme: initialTheme(),
   loading: true,
   error: "",
   message: "",
   predictionRow: null,
   formError: "",
 };
+applyTheme(state.theme);
 
 function labelsFor(rows: Customer[]): boolean[] {
   return churnTargets(rows);
@@ -198,6 +215,44 @@ root.addEventListener("click", (event) => {
 
   if (button.dataset.action === "upload") {
     root.querySelector<HTMLInputElement>("#csv-file")?.click();
+  } else if (button.dataset.action === "theme") {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("churnlab-theme", state.theme); } catch {}
+    applyTheme(state.theme);
+    renderDashboard(root, state);
+  } else if (button.dataset.action === "export-metrics" && state.trained) {
+    const trained = state.trained;
+    const fmt = (v: number | null) => (v === null ? "Not defined" : (v * 100).toFixed(2) + "%");
+    const rows = (["logistic", "tree"] as const).map((key) => {
+      const m = trained[key].testMetrics;
+      return [
+        state.dataset.source,
+        key === "logistic" ? "Logistic Regression" : "Decision Tree",
+        key === trained.selected ? "Yes" : "No",
+        fmt(m.accuracy),
+        fmt(m.precision),
+        fmt(m.recall),
+        fmt(m.f1),
+        fmt(m.rocAuc),
+        m.tp,
+        m.fp,
+        m.tn,
+        m.fn,
+      ];
+    });
+    const csv = buildCsvReport(
+      ["Dataset Source", "Model", "Default Selected", "Accuracy", "Precision", "Recall", "F1 Score", "ROC-AUC", "TP", "FP", "TN", "FN"],
+      rows,
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "churnlab-model-metrics.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   } else if (button.dataset.action === "train") {
     void train();
   } else if (button.dataset.action === "reset") {

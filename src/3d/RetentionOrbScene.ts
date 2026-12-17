@@ -5,10 +5,12 @@
  */
 
 export class RetentionOrbScene {
+  private hostContainer: HTMLElement;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D | null = null;
   private animId: number | null = null;
   private isVisible = true;
+  private isPaused = false;
   private width = 0;
   private height = 0;
   private elapsed = 0;
@@ -18,6 +20,7 @@ export class RetentionOrbScene {
   private currentRotX = 0.25;
   private currentRotY = 0.35;
   private churnRate: number;
+  private resizeObserver: ResizeObserver | null = null;
   private observer: IntersectionObserver | null = null;
   private particles: Array<{
     x: number;
@@ -32,13 +35,22 @@ export class RetentionOrbScene {
   }> = [];
 
   constructor(container: HTMLElement, initialChurnRate: number) {
+    this.hostContainer = container;
     this.churnRate = initialChurnRate;
     this.canvas = document.createElement("canvas");
     this.canvas.className = "retention-3d-canvas";
     this.canvas.setAttribute("aria-hidden", "true");
     this.ctx = this.canvas.getContext("2d", { alpha: true });
-    if (!this.ctx) return;
-    container.appendChild(this.canvas);
+    if (!this.ctx) {
+      const fallback = document.createElement("div");
+      fallback.className = "webgl-fallback";
+      fallback.setAttribute("role", "status");
+      fallback.textContent =
+        "Interactive 3D retention orb canvas is unavailable in this browser context. Review exact cohort figures below.";
+      container.replaceChildren(fallback);
+      return;
+    }
+    container.replaceChildren(this.canvas);
     this.initParticles();
     this.update(0);
     this.resize();
@@ -50,6 +62,24 @@ export class RetentionOrbScene {
     this.churnRate = Math.max(0, Math.min(1, rate));
     this.initParticles();
     this.update(0);
+    this.draw();
+  }
+
+  public togglePause(): boolean {
+    this.isPaused = !this.isPaused;
+    this.syncAnimation();
+    return this.isPaused;
+  }
+
+  public isMotionPaused(): boolean {
+    return this.isPaused || this.motionPreference.matches;
+  }
+
+  public resetView(): void {
+    this.targetRotX = 0.25;
+    this.targetRotY = 0.35;
+    this.currentRotX = 0.25;
+    this.currentRotY = 0.35;
     this.draw();
   }
 
@@ -89,10 +119,15 @@ export class RetentionOrbScene {
     window.addEventListener("resize", this.resize);
     document.addEventListener("visibilitychange", this.syncAnimation);
     this.motionPreference.addEventListener("change", this.syncAnimation);
+    this.hostContainer.addEventListener("keydown", this.onKeyDown);
     this.canvas.addEventListener("pointermove", this.onPointerMove, { passive: true });
     this.canvas.addEventListener("pointerleave", this.resetPointer);
     this.canvas.addEventListener("pointercancel", this.resetPointer);
 
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(this.hostContainer);
+    }
     if ("IntersectionObserver" in window) {
       this.observer = new IntersectionObserver((entries) => {
         const entry = entries[0];
@@ -103,6 +138,33 @@ export class RetentionOrbScene {
       this.observer.observe(this.canvas);
     }
   }
+
+  private onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      this.targetRotY -= 0.18;
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      this.targetRotY += 0.18;
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      this.targetRotX = Math.max(-0.85, this.targetRotX - 0.14);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      this.targetRotX = Math.min(0.85, this.targetRotX + 0.14);
+    } else if (event.key.toLowerCase() === "r" || event.key === "0") {
+      event.preventDefault();
+      this.resetView();
+      return;
+    } else {
+      return;
+    }
+    if (this.isPaused || this.motionPreference.matches) {
+      this.currentRotX = this.targetRotX;
+      this.currentRotY = this.targetRotY;
+      this.draw();
+    }
+  };
 
   private onPointerMove = (event: PointerEvent): void => {
     if (this.motionPreference.matches) return;
@@ -131,12 +193,15 @@ export class RetentionOrbScene {
   };
 
   private syncAnimation = (): void => {
-    const shouldAnimate = this.isVisible && !document.hidden && !this.motionPreference.matches;
+    const shouldAnimate = this.isVisible && !document.hidden && !this.isPaused && !this.motionPreference.matches;
     if (shouldAnimate) {
       if (this.ctx && this.animId === null) this.start();
-    } else if (this.animId !== null) {
-      cancelAnimationFrame(this.animId);
-      this.animId = null;
+    } else {
+      if (this.animId !== null) {
+        cancelAnimationFrame(this.animId);
+        this.animId = null;
+      }
+      this.draw();
     }
   };
 
@@ -144,7 +209,7 @@ export class RetentionOrbScene {
     let lastTime = performance.now();
 
     const render = (time: number) => {
-      if (document.hidden || !this.isVisible || this.motionPreference.matches) {
+      if (document.hidden || !this.isVisible || this.isPaused || this.motionPreference.matches) {
         this.animId = null;
         return;
       }
@@ -307,13 +372,19 @@ export class RetentionOrbScene {
 
   public destroy(): void {
     this.isVisible = false;
+    this.isPaused = true;
     this.syncAnimation();
     window.removeEventListener("resize", this.resize);
     document.removeEventListener("visibilitychange", this.syncAnimation);
     this.motionPreference.removeEventListener("change", this.syncAnimation);
+    this.hostContainer.removeEventListener("keydown", this.onKeyDown);
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
     this.canvas.removeEventListener("pointerleave", this.resetPointer);
     this.canvas.removeEventListener("pointercancel", this.resetPointer);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;

@@ -271,3 +271,21 @@ export async function parseCsvFile(file: Pick<File, "name" | "size" | "text">): 
   }
   return parseDataset(await file.text(), "Uploaded locally: " + file.name);
 }
+
+/** Neutralize spreadsheet formula triggers (`=`, `+`, `-`, `@`, `\t`, `\r`) in CSV text cells while keeping valid numeric scalars intact. */
+export function safeCsvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
+  const raw = String(value);
+  const trimmedStart = raw.replace(/^[\s]+/, "");
+  const isSignedNumeric = /^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(raw.trim());
+  const sanitized = !isSignedNumeric && /^[=+\-@\t\r]/.test(trimmedStart) ? "'" + raw : raw;
+  return /[",\n\r]/.test(sanitized) ? `"${sanitized.replace(/"/g, '""')}"` : sanitized;
+}
+
+export function buildCsvReport(headers: readonly string[], rows: ReadonlyArray<ReadonlyArray<string | number | null | undefined>>): string {
+  return [
+    headers.map((h) => safeCsvCell(h)).join(","),
+    ...rows.map((row) => row.map((cell) => safeCsvCell(cell)).join(",")),
+  ].join("\n");
+}

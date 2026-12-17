@@ -48,6 +48,7 @@ export interface DashboardState {
   selected: ModelKey;
   threshold: number;
   contract: string | null;
+  theme: "light" | "dark";
   loading: boolean;
   error: string;
   message: string;
@@ -166,7 +167,11 @@ function cohortExplorer(
     cohorts.map(([label], index) => '<option value="' + index + '"' +
       (index === selectedIndex ? " selected" : "") + ">" +
       escapeHtml(label || "No contract recorded") + "</option>").join("") +
-    '</select></label></div><div id="retention-3d-mount"></div>' +
+    '</select></label></div>' +
+    '<div class="orb-toolbar"><span class="orb-hint">Hover or use arrow keys · R to reset</span>' +
+    '<div class="orb-controls"><button id="orb-pause-btn" class="orb-btn" type="button" aria-pressed="false">Pause</button>' +
+    '<button id="orb-reset-btn" class="orb-btn" type="button">Reset</button></div></div>' +
+    '<div id="retention-3d-mount" role="region" tabindex="0" aria-label="Interactive 3D retention orb. Use arrow keys to rotate, R to reset."></div>' +
     '<div id="cohort-stats" class="hero-3d-stats" role="status">' +
     cohortStats(cohorts[selectedIndex]?.[1] ?? all) + '</div>' +
     '<p class="cohort-note">The orb illustrates the selected cohort’s label mix.</p></section>';
@@ -511,8 +516,9 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
   const averageTenure = mean(rows, "tenure");
   const averageCharges = mean(rows, "MonthlyCharges");
   const missingCells = Object.values(state.dataset.missing).reduce((sum, value) => sum + value, 0);
+  const isDark = state.theme === "dark";
   root.innerHTML =
-    '<header class="topbar"><a class="brand" href="#top" aria-label="Customer Churn Prediction home"><span class="brand-mark">C</span><span>Churn<span class="brand-light">Lab</span><small>MODEL OBSERVATORY</small></span></a><nav aria-label="Main navigation"><a href="#overview">Overview</a><a href="#dataset">Dataset</a><a href="#models">Model lab</a><a href="#predict">Predict</a></nav><div class="topbar-actions"><span class="privacy-chip"><span></span>Runs in your browser</span><button class="button quiet" type="button" data-action="reset">Reset demo</button></div></header>' +
+    '<header class="topbar"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">C</span><span>Churn<span class="brand-light">Lab</span><small>MODEL OBSERVATORY</small></span><span class="sr-only"> home</span></a><nav aria-label="Main navigation"><a href="#overview">Overview</a><a href="#dataset">Dataset</a><a href="#models">Model lab</a><a href="#predict">Predict</a></nav><div class="topbar-actions"><span class="privacy-chip"><span></span>Runs in your browser</span><button id="theme-toggle" class="button quiet theme-toggle" type="button" data-action="theme" aria-pressed="' + String(isDark) + '" aria-label="' + (isDark ? "Switch to light theme" : "Switch to dark theme") + '">' + (isDark ? "Light" : "Dark") + '</button><button class="button quiet" type="button" data-action="reset">Reset demo</button></div></header>' +
     '<main id="main-content" class="page-shell" tabindex="-1"><section id="top" class="hero"><div class="hero-copy"><span class="eyebrow">CUSTOMER CHURN PREDICTION · 3D OBSERVATORY</span><h1>See the signals.<br><span>Test the models.</span></h1><p>Explore churn patterns, compare explainable classifiers, and score customer profiles with an interactive 3D cohort view. Uploaded CSV stays strictly in your browser.</p><div class="hero-actions"><a class="button primary" href="#models">Start analysis <span aria-hidden="true">↘</span></a><button class="button secondary" type="button" data-action="upload">Import CSV</button><input id="csv-file" type="file" accept=".csv,text/csv" hidden><span class="format-note">CSV · no server upload</span></div><aside class="source-card" style="margin-top:20px"><div class="source-icon">▤</div><div><span class="eyebrow">CURRENT DATA</span><h2>' + escapeHtml(state.dataset.source) + '</h2><p>' + integerFormat.format(rows.length) + ' loaded rows</p><a href="#dataset">Inspect source and data quality <span aria-hidden="true">→</span></a></div><span class="source-dot"></span></aside></div>' + cohortExplorer(all, cohorts, selectedIndex) + '</section>' +
     (state.message ? '<p class="status-banner" role="status">' + escapeHtml(state.message) + "</p>" : "") +
     '<section id="overview" class="section-block"><div class="section-head"><div><span class="eyebrow">AT A GLANCE</span><h2>Customer overview</h2></div><span class="population-note">Population: currently loaded rows</span></div><div class="stats-grid">' +
@@ -540,8 +546,8 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
     previewTable(rows) + "</article></div>" + schemaTable() + "</section>" +
     '<section id="models" class="section-block"><div class="section-head"><div><span class="eyebrow">MODEL LABORATORY</span><h2>Train and compare</h2><p class="section-description">All metrics below come from predictions on rows held out from final fitting.</p></div>' +
     (state.trained
-      ? '<button class="button secondary" type="button" data-action="train" ' + (state.loading ? "disabled" : "") + ">" +
-        (state.loading ? "Training…" : "Retrain") + "</button>"
+      ? '<div class="section-actions"><button class="button secondary" type="button" data-action="export-metrics">Export metrics CSV</button><button class="button secondary" type="button" data-action="train" ' + (state.loading ? "disabled" : "") + ">" +
+        (state.loading ? "Training…" : "Retrain") + "</button></div>"
       : "") + "</div>" +
     (state.error && state.trained
       ? '<p class="error-banner" role="alert">' + escapeHtml(state.error) + "</p>"
@@ -560,14 +566,35 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
     '<section id="methodology" class="section-block methodology"><div class="section-head"><div><span class="eyebrow">METHOD AND LIMITS</span><h2>How to read this demo</h2><p class="section-description">A transparent teaching workflow, designed for browser-only use.</p></div></div>' +
     methodCards() +
     '<div class="responsible-use"><span>!</span><p><strong>Responsible use:</strong> the IBM sample describes fictional telecom customers. Predictions can be wrong; review them with domain knowledge and never use a model score alone for consequential customer decisions. Uploaded rows remain in this page’s memory until reset or reload.</p></div></section></main>' +
-    '<footer class="footer"><a class="brand footer-brand" href="#top"><span class="brand-mark">C</span><span>Churn<span class="brand-light">Lab</span></span></a><p>Educational model lab · no external prediction service</p><a href="https://github.com/IBM/telco-customer-churn-on-icp4d" target="_blank" rel="noreferrer">IBM dataset source ↗</a></footer>';
+    '<footer class="footer"><a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true">C</span><span>Churn<span class="brand-light">Lab</span></span><span class="sr-only"> top</span></a><p>Educational model lab · no external prediction service</p><a href="https://github.com/IBM/telco-customer-churn-on-icp4d" target="_blank" rel="noreferrer">IBM dataset source ↗</a></footer>';
 
   const mount3d = root.querySelector<HTMLElement>("#retention-3d-mount");
   const picker = root.querySelector<HTMLSelectElement>("#cohort-choice");
   const stats = root.querySelector<HTMLElement>("#cohort-stats");
+  const pauseBtn = root.querySelector<HTMLButtonElement>("#orb-pause-btn");
+  const resetBtn = root.querySelector<HTMLButtonElement>("#orb-reset-btn");
   if (mount3d && all.customers) {
     const cohort = cohorts[selectedIndex]?.[1] ?? all;
-    activeRetentionScene = new RetentionOrbScene(mount3d, cohort.churned / cohort.customers);
+    const scene = new RetentionOrbScene(mount3d, cohort.churned / cohort.customers);
+    activeRetentionScene = scene;
+    const hasCanvas = Boolean(mount3d.querySelector("canvas"));
+    if (pauseBtn) {
+      pauseBtn.hidden = !hasCanvas;
+      const syncPauseLabel = () => {
+        const paused = scene.isMotionPaused();
+        pauseBtn.textContent = paused ? "Resume" : "Pause";
+        pauseBtn.setAttribute("aria-pressed", String(paused));
+      };
+      syncPauseLabel();
+      pauseBtn.addEventListener("click", () => {
+        scene.togglePause();
+        syncPauseLabel();
+      });
+    }
+    if (resetBtn) {
+      resetBtn.hidden = !hasCanvas;
+      resetBtn.addEventListener("click", () => scene.resetView());
+    }
     picker?.addEventListener("change", () => {
       const selected = cohorts[Number(picker.value)];
       state.contract = selected?.[0] ?? null;
