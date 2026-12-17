@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The `main` branch is the supported version; there are no tagged releases yet.
+Security fixes target the current `main` branch.
 
 ## Reporting a vulnerability
 
@@ -23,11 +23,9 @@ false is worth filing.
 - **Training runs in the page.** `src/ml.ts` fits both classifiers in the
   browser. Imported CSVs are parsed in memory by `src/data.ts` and are never
   uploaded. Uploads are capped at 10 MB and 100,000 rows.
-- **Only the bundled sample is fetched.** The one network request the app
-  makes is `GET data/telco-customer-churn.csv` from its own origin.
-- **Restrictive CSP.** `index.html` sets `script-src 'self'`; no third-party
-  script origin is permitted. A change that adds one should be treated as a
-  security regression.
+- **Only the bundled sample is fetched.** The sample is loaded with `GET data/telco-customer-churn.csv` from its own origin.
+- **Strict Content Security Policy**: `index.html` enforces `default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'` with no external CDN script execution. `frame-ancestors` is intentionally omitted from the `<meta>` policy because browsers ignore that directive outside an HTTP header; a host that can set headers should add `frame-ancestors 'none'` there.
+- **XSS Prevention**: User-supplied CSV labels and error messages are HTML-escaped via `escapeHtml()` before DOM insertion.
 
 ## Data handling
 
@@ -48,6 +46,3 @@ issue for it.
 `.github/workflows/pages.yml` runs `npm audit`, the test suite and the
 production build before deploying. `.github/workflows/codeql.yml` runs code
 scanning.
-
-If a workflow fails before any step runs, the cause is at the account level
-rather than in this repository.
