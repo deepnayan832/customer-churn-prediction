@@ -5,24 +5,11 @@ import {
   buildCsvReport,
   parseCsvFile,
   parseDataset,
-  type Customer,
   type CustomerValues,
-  type Dataset,
 } from "./data";
-import {
-  calculateMetrics,
-  churnTargets,
-  fitDecisionTree,
-  fitLogisticRegression,
-  fitPreprocessor,
-  predict,
-  stratifiedSplit,
-  transformRows,
-} from "./ml";
 import {
   renderDashboard,
   updateThresholdView,
-  type CandidateResult,
   type DashboardState,
   type ModelKey,
   type TrainedResults,
@@ -64,87 +51,30 @@ const state: DashboardState = {
 };
 applyTheme(state.theme);
 
-function labelsFor(rows: Customer[]): boolean[] {
-  return churnTargets(rows);
-}
-
-function trainCandidates(dataset: Dataset): TrainedResults {
-  const split = stratifiedSplit(dataset.rows, 42);
-  const validationLabels = labelsFor(split.validation);
-  const testLabels = labelsFor(split.test);
-
-  const selectionPreprocessor = fitPreprocessor(split.train);
-  const selectionTrain = transformRows(split.train, selectionPreprocessor);
-  const selectionValidation = transformRows(split.validation, selectionPreprocessor);
-  const selectionLabels = labelsFor(split.train);
-  const logisticForSelection = fitLogisticRegression(selectionTrain, selectionLabels);
-  const treeForSelection = fitDecisionTree(selectionTrain, selectionLabels, 4, 30);
-  const logisticValidationProbabilities = selectionValidation.map((vector) =>
-    predict(logisticForSelection, vector),
-  );
-  const treeValidationProbabilities = selectionValidation.map((vector) =>
-    predict(treeForSelection, vector),
-  );
-  const logisticValidationF1 =
-    calculateMetrics(validationLabels, logisticValidationProbabilities).f1 ?? -1;
-  const treeValidationF1 =
-    calculateMetrics(validationLabels, treeValidationProbabilities).f1 ?? -1;
-  const selected: ModelKey =
-    logisticValidationF1 >= treeValidationF1 ? "logistic" : "tree";
-
-  const finalPreprocessor = selectionPreprocessor;
-  const testFeatures = transformRows(split.test, finalPreprocessor);
-  const logisticModel = logisticForSelection;
-  const treeModel = treeForSelection;
-  const logisticTestProbabilities = testFeatures.map((vector) => predict(logisticModel, vector));
-  const treeTestProbabilities = testFeatures.map((vector) => predict(treeModel, vector));
-
-  const candidate = (
-    model: CandidateResult["model"],
-    testProbabilities: number[],
-  ): CandidateResult => ({
-    model,
-    preprocessor: finalPreprocessor,
-    validationLabels,
-    validationProbabilities:
-      model.kind === "logistic"
-        ? logisticValidationProbabilities
-        : treeValidationProbabilities,
-    testMetrics: calculateMetrics(testLabels, testProbabilities),
-  });
-
-  return {
-    logistic: candidate(logisticModel, logisticTestProbabilities),
-    tree: candidate(treeModel, treeTestProbabilities),
-    selected,
-    trainCount: split.train.length,
-    validationCount: split.validation.length,
-    testCount: split.test.length,
-    runDate: new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
-  };
-}
-
-async function nextPaint(): Promise<void> {
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-}
-
-async function train(): Promise<void> {
+function train(): void {
   state.loading = true;
   state.error = "";
   state.predictionRow = null;
   renderDashboard(root, state);
-  await nextPaint();
-  try {
-    state.trained = trainCandidates(state.dataset);
-    state.selected = state.trained.selected;
+  let worker: Worker | undefined;
+  const finish = ({ result, error }: { result?: TrainedResults; error?: string }) => {
+    worker?.terminate();
+    state.trained = result ?? null;
+    state.selected = result?.selected ?? "logistic";
     state.threshold = 0.5;
-    state.error = "";
-  } catch (error) {
-    state.trained = null;
-    state.error = error instanceof Error ? error.message : "Model training failed.";
-  } finally {
+    state.error = error ?? "";
     state.loading = false;
     renderDashboard(root, state);
+  };
+  const fail = () => finish({ error: "Could not start training. Allow local web workers and retry." });
+  try {
+    worker = new Worker(new URL("./train.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (event) => finish(event.data as { result?: TrainedResults; error?: string });
+    worker.onerror = fail;
+    worker.onmessageerror = fail;
+    worker.postMessage(state.dataset);
+  } catch {
+    fail();
   }
 }
 
@@ -187,6 +117,8 @@ function handlePrediction(form: HTMLFormElement): void {
 }
 
 async function handleFile(file: File): Promise<void> {
+  if (state.loading) return;
+  state.loading = true;
   try {
     const dataset = await parseCsvFile(file);
     state.dataset = dataset;
@@ -198,8 +130,9 @@ async function handleFile(file: File): Promise<void> {
     state.message =
       "Loaded locally: " + dataset.rows.length + " rows" +
       (dataset.duplicateIds ? "; removed " + dataset.duplicateIds + " duplicate IDs." : ".");
-    await train();
+    train();
   } catch (error) {
+    state.loading = false;
     state.message =
       "CSV was not loaded: " +
       (error instanceof Error ? error.message : "The file could not be read.");
@@ -212,6 +145,7 @@ root.addEventListener("click", (event) => {
   if (!(target instanceof Element)) return;
   const button = target.closest<HTMLButtonElement>("[data-action]");
   if (!button || button.disabled) return;
+  if (state.loading && ["upload", "train", "reset"].includes(button.dataset.action ?? "")) return;
 
   if (button.dataset.action === "upload") {
     root.querySelector<HTMLInputElement>("#csv-file")?.click();
@@ -254,7 +188,7 @@ root.addEventListener("click", (event) => {
     link.remove();
     URL.revokeObjectURL(url);
   } else if (button.dataset.action === "train") {
-    void train();
+    train();
   } else if (button.dataset.action === "reset") {
     state.dataset = state.defaultDataset;
     state.contract = null;
@@ -265,7 +199,7 @@ root.addEventListener("click", (event) => {
     state.message = "Reset complete. The local IBM sample is active; uploaded rows and their model results were cleared.";
     state.predictionRow = null;
     state.formError = "";
-    void train();
+    train();
   }
 });
 
@@ -308,7 +242,7 @@ async function initialize(): Promise<void> {
     state.message =
       "Source: IBM Telco Customer Churn sample · " + dataset.rows.length +
       " rows · " + dataset.duplicateIds + " duplicate IDs removed.";
-    await train();
+    train();
   } catch (error) {
     state.loading = false;
     state.error =

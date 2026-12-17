@@ -33,6 +33,9 @@ export const CATEGORICAL_COLUMNS = FEATURE_COLUMNS.filter(
 export const REQUIRED_COLUMNS = [...FEATURE_COLUMNS, "Churn"];
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const MAX_DATA_ROWS = 100_000;
+// Keep one-hot encoding and the corresponding category controls bounded.
+const MAX_CATEGORIES = 64;
+const MAX_FEATURE_CELLS = 6_000_000;
 
 export const FEATURE_LABELS: Record<FeatureColumn, string> = {
   gender: "Gender",
@@ -138,6 +141,7 @@ export function parseCsv(text: string): string[][] {
       }
       inQuotes = true;
     } else if (character === ",") {
+      if (row.length >= 255) throw new Error("The CSV supports at most 256 columns.");
       row.push(cell);
       cell = "";
     } else if (character === "\n" || character === "\r") {
@@ -188,6 +192,7 @@ export function parseDataset(text: string, source: string): Dataset {
   const idIndex = headers.indexOf("customerID");
   const seenIds = new Set<string>();
   const rows: Customer[] = [];
+  const categories = CATEGORICAL_COLUMNS.map(() => new Set<string>());
   let duplicateIds = 0;
   const missing: Record<string, number> = Object.fromEntries(
     headers.map((header) => [header, 0]),
@@ -243,6 +248,14 @@ export function parseDataset(text: string, source: string): Dataset {
       throw new Error("Row " + (recordIndex + 2) + " must use Yes or No in Churn.");
     }
 
+    CATEGORICAL_COLUMNS.forEach((column, index) => {
+      const distinct = categories[index]!;
+      const value = byHeader[column];
+      if (value) distinct.add(value);
+      if (distinct.size > MAX_CATEGORIES) {
+        throw new Error(column + " has more than 64 categories. Group rare values before importing.");
+      }
+    });
     const customerValues = Object.fromEntries(
       FEATURE_COLUMNS.map((column) => [column, byHeader[column] ?? ""]),
     ) as CustomerValues;
@@ -255,6 +268,10 @@ export function parseDataset(text: string, source: string): Dataset {
   });
 
   if (rows.length === 0) throw new Error("No usable customer rows were found.");
+  const width = categories.reduce((sum, values) => sum + Math.max(1, values.size), NUMERIC_COLUMNS.length);
+  if (width * rows.length > MAX_FEATURE_CELLS) {
+    throw new Error("The encoded dataset is too large. Reduce the number of rows or categories.");
+  }
   return {
     rows,
     source,
