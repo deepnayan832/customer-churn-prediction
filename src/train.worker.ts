@@ -57,6 +57,8 @@ function trainCandidates(dataset: Dataset): TrainedResults {
       model.kind === "logistic"
         ? logisticValidationProbabilities
         : treeValidationProbabilities,
+    testLabels,
+    testProbabilities,
     testMetrics: calculateMetrics(testLabels, testProbabilities),
   });
 

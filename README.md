@@ -34,11 +34,11 @@ Customer Churn Prediction runs entirely in the browser. Load the bundled IBM Tel
 | **Dataset exploration** | Preview, column guide, missing-value report, duplicate-ID handling, local CSV import (capped at 10 MB / 100,000 rows) |
 | **Model training** | Logistic Regression (L2 regularization) and CART Decision Tree (max depth 4, min leaf 30) |
 | **Stratified split** | 70% training / 15% validation / 15% test with fixed seed; model selection on validation only |
-| **Evaluation metrics** | Accuracy, precision, recall, F1, ROC-AUC, per-model confusion matrices — on an untouched test set |
+| **Evaluation metrics** | Accuracy, precision, recall, F1, ROC-AUC, interactive ROC curve comparison, per-model confusion matrices — on an untouched test set |
 | **Feature signals** | Model-specific fitted importance (logistic coefficient magnitudes; tree normalized Gini decrease) |
-| **Customer prediction** | Form to estimate churn probability for a customer profile |
-| **Contract cohort explorer** | Interactive 3D orb with Pause/Resume/Reset and keyboard controls showing observed label mix across contract cohorts |
-| **Dark & Light themes** | High-contrast dark and light theme switcher (`data-theme`) persisted locally in browser storage |
+| **Customer prediction** | Aligned form with fictional quick-fill presets, probability estimate, decision factors, and formula-safe CSV export |
+| **Contract cohort explorer** | Interactive theme-aware 3D orbital observatory (hover, drag, keyboard, Pause/Resume/Reset, equatorial churn arc) |
+| **Dark & Light themes** | High-contrast dark and light theme switcher (`data-theme`) applied in place without losing form state or focus |
 | **CSV metrics export** | Download held-out evaluation metrics and confusion matrix counts as a formula-sanitized CSV file |
 | **Threshold exploration** | Adjust the decision threshold and see validation metrics update (test scores unchanged) |
 | **Privacy by design** | All processing in browser memory; CSV uploads never leave the machine; cleared on reset/reload |
@@ -97,7 +97,6 @@ For a new repository, set **Repository → Settings → Pages → Build and depl
 ```text
 customer-churn-prediction/
 ├── index.html                      # App entry point with strict self-only CSP
-├── favicon.svg
 ├── package.json / package-lock.json
 ├── tsconfig.json / vite.config.ts
 ├── src/
