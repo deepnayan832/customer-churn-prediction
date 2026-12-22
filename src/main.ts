@@ -28,9 +28,10 @@ const root = (() => {
 
 function initialTheme(): "light" | "dark" {
   try {
-    return localStorage.getItem("churnlab-theme") === "dark" ? "dark" : "light";
+    const stored = localStorage.getItem("churnlab-theme");
+    return stored === "light" ? "light" : "dark";
   } catch {
-    return "light";
+    return "dark";
   }
 }
 
@@ -55,6 +56,35 @@ const state: DashboardState = {
   formError: "",
 };
 applyTheme(state.theme);
+
+function setupCinematicCursor(): void {
+  if (!window.matchMedia("(pointer: fine)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cursor = document.createElement("div");
+  cursor.className = "cursor-ring";
+  cursor.setAttribute("aria-hidden", "true");
+  document.body.appendChild(cursor);
+  let frame = 0;
+  let x = -100;
+  let y = -100;
+  window.addEventListener("pointermove", (event) => {
+    x = event.clientX;
+    y = event.clientY;
+    if (!frame) {
+      frame = requestAnimationFrame(() => {
+        cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        cursor.classList.add("active");
+        frame = 0;
+      });
+    }
+  }, { passive: true });
+  document.addEventListener("pointerover", (event) => {
+    const target = event.target;
+    cursor.classList.toggle("hovering", target instanceof Element && Boolean(target.closest("button, a, input, select")));
+  });
+  document.addEventListener("pointerleave", () => cursor.classList.remove("active"));
+}
+
+setupCinematicCursor();
 
 function train(): void {
   state.loading = true;
