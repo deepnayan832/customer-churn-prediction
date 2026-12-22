@@ -277,6 +277,40 @@ function gini(positiveCount: number, total: number): number {
   return 2 * probability * (1 - probability);
 }
 
+export interface RocPoint {
+  fpr: number;
+  tpr: number;
+  threshold: number;
+}
+
+export function rocCurvePoints(
+  labels: boolean[],
+  probabilities: number[],
+  maxPoints = 40,
+): RocPoint[] {
+  const positives = labels.filter(Boolean).length;
+  const negatives = labels.length - positives;
+  if (positives === 0 || negatives === 0 || labels.length !== probabilities.length) {
+    return [];
+  }
+  const count = Math.max(2, maxPoints);
+  const points: RocPoint[] = [{ fpr: 0, tpr: 0, threshold: 1 }];
+  for (let step = 1; step < count; step += 1) {
+    const threshold = 1 - step / count;
+    let tp = 0;
+    let fp = 0;
+    for (let i = 0; i < labels.length; i += 1) {
+      if (probabilities[i]! >= threshold) {
+        if (labels[i]) tp += 1;
+        else fp += 1;
+      }
+    }
+    points.push({ fpr: fp / negatives, tpr: tp / positives, threshold });
+  }
+  points.push({ fpr: 1, tpr: 1, threshold: 0 });
+  return points;
+}
+
 export function fitDecisionTree(
   features: number[][],
   labels: boolean[],
@@ -311,6 +345,42 @@ export function fitDecisionTree(
     let bestFeature = -1;
     let bestThreshold = 0;
     for (let featureIndex = 0; featureIndex < featureCount; featureIndex += 1) {
+      // Fast O(n) exact path for binary (0/1) one-hot columns (no sort allocations).
+      let isBinary = true;
+      let onesCount = 0;
+      let onesPositives = 0;
+      let firstVal = features[indices[0]!]![featureIndex]!;
+      let allSame = true;
+      for (let i = 0; i < indices.length; i += 1) {
+        const rowIndex = indices[i]!;
+        const v = features[rowIndex]![featureIndex]!;
+        if (v !== firstVal) allSame = false;
+        if (v === 1) {
+          onesCount += 1;
+          if (labels[rowIndex]) onesPositives += 1;
+        } else if (v !== 0) {
+          isBinary = false;
+          break;
+        }
+      }
+      if (isBinary) {
+        const zerosCount = indices.length - onesCount;
+        if (zerosCount < minLeafSize || onesCount < minLeafSize) continue;
+        const zerosPositives = positives - onesPositives;
+        const impurity =
+          (zerosCount * gini(zerosPositives, zerosCount) +
+            onesCount * gini(onesPositives, onesCount)) /
+          indices.length;
+        const gain = parentGini - impurity;
+        if (gain > bestGain + 1e-12) {
+          bestGain = gain;
+          bestFeature = featureIndex;
+          bestThreshold = 0.5;
+        }
+        continue;
+      }
+      if (allSame) continue;
+
       const ordered = indices
         .map((rowIndex) => ({
           value: features[rowIndex]![featureIndex]!,

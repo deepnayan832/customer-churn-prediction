@@ -23,6 +23,18 @@ describe("Application shell, CSP, and 3D lifecycle integrity", () => {
       expect(fs.existsSync(path.join(rootDir, removed))).toBe(false);
     }
     expect(fs.existsSync(path.join(rootDir, "public", "favicon.svg"))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, "favicon.svg"))).toBe(false);
+  });
+
+  it("uses matching 3D tilt selectors, theme-aware orb updates, and exposes demo preset hygiene", () => {
+    const tiltSource = fs.readFileSync(path.join(__dirname, "..", "src", "3d", "tilt.ts"), "utf8");
+    expect(tiltSource).toContain(".model-card");
+    expect(tiltSource).toContain(".method-grid article");
+    expect(tiltSource).not.toContain(".panel,");
+    expect(orbSource).toContain("setTheme");
+    expect(uiSource).toContain("DEMO_PRESETS");
+    expect(uiSource).toContain("rocComparisonSvg");
+    expect(uiSource).toContain('role="region" aria-label="Churn rate by contract type"');
   });
 
   it("escapes HTML metacharacters and neutralizes CSV formula injection payloads", () => {

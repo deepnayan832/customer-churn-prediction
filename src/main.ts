@@ -7,8 +7,13 @@ import {
   parseDataset,
   type CustomerValues,
 } from "./data";
+import { predict, transformCustomer } from "./ml";
 import {
+  DEMO_PRESETS,
   renderDashboard,
+  syncOrbTheme,
+  updateModelSelectionView,
+  updatePredictionView,
   updateThresholdView,
   type DashboardState,
   type ModelKey,
@@ -113,7 +118,9 @@ function handlePrediction(form: HTMLFormElement): void {
 
   state.formError = "";
   state.predictionRow = { values, churn: "No", customerID: "" };
-  renderDashboard(root, state);
+  const errEl = root.querySelector<HTMLElement>("#form-error");
+  if (errEl) errEl.textContent = "";
+  updatePredictionView(root, state);
 }
 
 async function handleFile(file: File): Promise<void> {
@@ -140,9 +147,59 @@ async function handleFile(file: File): Promise<void> {
   }
 }
 
+function downloadCsv(filename: string, csv: string): void {
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function applyPreset(presetId: string): void {
+  const preset = DEMO_PRESETS.find((item) => item.id === presetId);
+  const form = root.querySelector<HTMLFormElement>("#customer-form");
+  if (!preset || !form) return;
+  let missingValues = 0;
+  for (const column of FEATURE_COLUMNS) {
+    const field = form.elements.namedItem(column);
+    const val = preset.values[column];
+    if (field instanceof HTMLSelectElement) {
+      const hasOption = [...field.options].some((opt) => opt.value === val);
+      if (hasOption) field.value = val;
+      else {
+        field.value = "";
+        missingValues += 1;
+      }
+    } else if (field instanceof HTMLInputElement) {
+      field.value = val;
+    }
+  }
+  if (missingValues > 0) {
+    showPredictionError(
+      "Preset partially applied: " +
+        missingValues +
+        " categorical value(s) are not present in the loaded dataset. Choose matching options manually.",
+    );
+  } else {
+    state.formError = "";
+    const errEl = root.querySelector<HTMLElement>("#form-error");
+    if (errEl) errEl.textContent = "";
+    if (state.trained) handlePrediction(form);
+  }
+}
+
 root.addEventListener("click", (event) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
+  const presetBtn = target.closest<HTMLButtonElement>("[data-preset]");
+  if (presetBtn?.dataset.preset) {
+    applyPreset(presetBtn.dataset.preset);
+    return;
+  }
   const button = target.closest<HTMLButtonElement>("[data-action]");
   if (!button || button.disabled) return;
   if (state.loading && ["upload", "train", "reset"].includes(button.dataset.action ?? "")) return;
@@ -153,7 +210,11 @@ root.addEventListener("click", (event) => {
     state.theme = state.theme === "dark" ? "light" : "dark";
     try { localStorage.setItem("churnlab-theme", state.theme); } catch {}
     applyTheme(state.theme);
-    renderDashboard(root, state);
+    const isDark = state.theme === "dark";
+    button.setAttribute("aria-pressed", String(isDark));
+    button.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+    button.textContent = isDark ? "Light" : "Dark";
+    syncOrbTheme(state.theme);
   } else if (button.dataset.action === "export-metrics" && state.trained) {
     const trained = state.trained;
     const fmt = (v: number | null) => (v === null ? "Not defined" : (v * 100).toFixed(2) + "%");
@@ -174,19 +235,30 @@ root.addEventListener("click", (event) => {
         m.fn,
       ];
     });
-    const csv = buildCsvReport(
-      ["Dataset Source", "Model", "Default Selected", "Accuracy", "Precision", "Recall", "F1 Score", "ROC-AUC", "TP", "FP", "TN", "FN"],
-      rows,
+    downloadCsv(
+      "churnlab-model-metrics.csv",
+      buildCsvReport(
+        ["Dataset Source", "Model", "Default Selected", "Accuracy", "Precision", "Recall", "F1 Score", "ROC-AUC", "TP", "FP", "TN", "FN"],
+        rows,
+      ),
     );
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "churnlab-model-metrics.csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+  } else if (button.dataset.action === "export-prediction" && state.trained && state.predictionRow) {
+    const candidate = state.trained[state.selected];
+    const prob = predict(candidate.model, transformCustomer(state.predictionRow, candidate.preprocessor));
+    const flagged = prob >= state.threshold ? "Yes" : "No";
+    downloadCsv(
+      "churnlab-customer-estimate.csv",
+      buildCsvReport(
+        ["Model", "Threshold", "Estimated Probability", "Flagged", ...FEATURE_COLUMNS],
+        [[
+          state.selected === "logistic" ? "Logistic Regression" : "Decision Tree",
+          (state.threshold * 100).toFixed(0) + "%",
+          (prob * 100).toFixed(2) + "%",
+          flagged,
+          ...FEATURE_COLUMNS.map((c) => state.predictionRow!.values[c]),
+        ]],
+      ),
+    );
   } else if (button.dataset.action === "train") {
     train();
   } else if (button.dataset.action === "reset") {
@@ -207,10 +279,11 @@ root.addEventListener("change", (event) => {
   const target = event.target;
   if (target instanceof HTMLInputElement && target.id === "csv-file") {
     const file = target.files?.[0];
+    target.value = "";
     if (file) void handleFile(file);
   } else if (target instanceof HTMLSelectElement && target.id === "model-choice") {
     state.selected = target.value as ModelKey;
-    renderDashboard(root, state);
+    updateModelSelectionView(root, state);
   }
 });
 

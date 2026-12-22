@@ -7,9 +7,4 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     clearMocks: true,
   },
-  build: {
-    rollupOptions: {
-      external: ["three"],
-    },
-  },
 });

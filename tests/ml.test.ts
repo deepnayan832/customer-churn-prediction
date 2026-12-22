@@ -11,6 +11,7 @@ import {
   fitLogisticRegression,
   fitPreprocessor,
   predict,
+  rocCurvePoints,
   stratifiedSplit,
   transformRows,
 } from "../src/ml";
@@ -131,5 +132,19 @@ describe("training, prediction, and evaluation", () => {
 
   it("reports undefined ROC-AUC when a validation set has one class", () => {
     expect(calculateMetrics([true, true], [0.8, 0.4]).rocAuc).toBeNull();
+    expect(rocCurvePoints([true, true], [0.8, 0.4])).toEqual([]);
+  });
+
+  it("returns monotonic bounded ROC curve points starting at (0,0) and ending at (1,1)", () => {
+    const pts = rocCurvePoints([true, false, true, false], [0.9, 0.8, 0.4, 0.1], 10);
+    expect(pts.length).toBeGreaterThanOrEqual(3);
+    expect(pts[0]).toMatchObject({ fpr: 0, tpr: 0 });
+    expect(pts[pts.length - 1]).toMatchObject({ fpr: 1, tpr: 1 });
+    for (let i = 1; i < pts.length; i += 1) {
+      expect(pts[i]!.fpr).toBeGreaterThanOrEqual(pts[i - 1]!.fpr);
+      expect(pts[i]!.tpr).toBeGreaterThanOrEqual(pts[i - 1]!.tpr);
+      expect(pts[i]!.fpr).toBeLessThanOrEqual(1);
+      expect(pts[i]!.tpr).toBeLessThanOrEqual(1);
+    }
   });
 });

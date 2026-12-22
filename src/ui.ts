@@ -12,6 +12,7 @@ import {
   explainPrediction,
   featureImportances,
   predict,
+  rocCurvePoints,
   transformCustomer,
   type ChurnModel,
   type Metrics,
@@ -28,6 +29,8 @@ export interface CandidateResult {
   preprocessor: Preprocessor;
   validationLabels: boolean[];
   validationProbabilities: number[];
+  testLabels: boolean[];
+  testProbabilities: number[];
   testMetrics: Metrics;
 }
 
@@ -130,7 +133,7 @@ function contractChart(cohorts: ReturnType<typeof largestCohorts>, totalGroups: 
     .sort((left, right) => right.rate - left.rate);
   if (!bars.length) return '<p class="empty-note">No contract values to chart.</p>';
   return (
-    '<div class="bar-chart" aria-label="Churn rate by contract type">' +
+    '<div class="bar-chart" role="region" aria-label="Churn rate by contract type">' +
     bars.map(({ label, customers, rate }) =>
       '<div class="bar-row"><div class="bar-caption"><span>' +
       escapeHtml(label || "No contract recorded") + '</span><span>' + percent(rate) + " <small>· " +
@@ -159,8 +162,8 @@ function cohortExplorer(
   selectedIndex: number,
 ): string {
   return '<section class="hero-3d-wrapper" aria-labelledby="cohort-heading">' +
-    '<div class="cohort-header"><div><h2 id="cohort-heading">Contract cohort explorer</h2>' +
-    '<p>Observed labels in the loaded dataset</p></div>' +
+    '<div class="cohort-header"><div><h2 id="cohort-heading">Cohort explorer</h2>' +
+    '<p>Observed label mix in the loaded dataset</p></div>' +
     '<label class="cohort-control" for="cohort-choice">Contract cohort' +
     '<select id="cohort-choice"' + (cohorts.length ? "" : " disabled") + '>' +
     '<option value="-1">All customers</option>' +
@@ -168,13 +171,14 @@ function cohortExplorer(
       (index === selectedIndex ? " selected" : "") + ">" +
       escapeHtml(label || "No contract recorded") + "</option>").join("") +
     '</select></label></div>' +
-    '<div class="orb-toolbar"><span class="orb-hint">Hover or use arrow keys · R to reset</span>' +
+    '<div class="orb-toolbar"><span class="orb-hint">Hover, drag, or arrow keys · R to reset</span>' +
     '<div class="orb-controls"><button id="orb-pause-btn" class="orb-btn" type="button" aria-pressed="false">Pause</button>' +
     '<button id="orb-reset-btn" class="orb-btn" type="button">Reset</button></div></div>' +
-    '<div id="retention-3d-mount" role="region" tabindex="0" aria-label="Interactive 3D retention orb. Use arrow keys to rotate, R to reset."></div>' +
+    '<div id="retention-3d-mount" role="region" tabindex="0" aria-label="Interactive 3D retention orb. Drag or use arrow keys to rotate, R to reset."></div>' +
+    '<span id="orb-status" class="sr-only" role="status" aria-live="polite"></span>' +
     '<div id="cohort-stats" class="hero-3d-stats" role="status">' +
     cohortStats(cohorts[selectedIndex]?.[1] ?? all) + '</div>' +
-    '<p class="cohort-note">The orb illustrates the selected cohort’s label mix.</p></section>';
+    '<p class="cohort-note">Equatorial arc and orbiting particles mirror the selected cohort’s observed churn share.</p></section>';
 }
 
 function tenureChart(rows: Customer[]): string {
@@ -226,7 +230,7 @@ function chargesChart(rows: Customer[]): string {
   });
   const max = Math.max(...groups.map((group) => group.average ?? 0), 1);
   return (
-    '<div class="charges-chart" aria-label="Average monthly charges by churn label">' +
+    '<div class="charges-chart" role="region" aria-label="Average monthly charges by churn label">' +
     groups.map((group) =>
       '<div class="charges-row"><div class="bar-caption"><span>' +
       group.label + '</span><strong>' + (group.average === null ? "—" : number(group.average)) +
@@ -294,6 +298,104 @@ function schemaTable(): string {
   );
 }
 
+export const DEMO_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  values: Record<FeatureColumn, string>;
+}> = [
+  {
+    id: "high-risk",
+    label: "High-risk sample",
+    values: {
+      gender: "Female",
+      SeniorCitizen: "1",
+      Partner: "No",
+      Dependents: "No",
+      tenure: "2",
+      PhoneService: "Yes",
+      MultipleLines: "No",
+      InternetService: "Fiber optic",
+      OnlineSecurity: "No",
+      OnlineBackup: "No",
+      DeviceProtection: "No",
+      TechSupport: "No",
+      StreamingTV: "Yes",
+      StreamingMovies: "Yes",
+      Contract: "Month-to-month",
+      PaperlessBilling: "Yes",
+      PaymentMethod: "Electronic check",
+      MonthlyCharges: "95.5",
+      TotalCharges: "191.0",
+    },
+  },
+  {
+    id: "mid-tenure",
+    label: "Mid-tenure sample",
+    values: {
+      gender: "Male",
+      SeniorCitizen: "0",
+      Partner: "Yes",
+      Dependents: "No",
+      tenure: "24",
+      PhoneService: "Yes",
+      MultipleLines: "Yes",
+      InternetService: "DSL",
+      OnlineSecurity: "Yes",
+      OnlineBackup: "No",
+      DeviceProtection: "No",
+      TechSupport: "Yes",
+      StreamingTV: "No",
+      StreamingMovies: "No",
+      Contract: "One year",
+      PaperlessBilling: "Yes",
+      PaymentMethod: "Credit card (automatic)",
+      MonthlyCharges: "64.2",
+      TotalCharges: "1540.8",
+    },
+  },
+  {
+    id: "loyal",
+    label: "Loyal sample",
+    values: {
+      gender: "Female",
+      SeniorCitizen: "0",
+      Partner: "Yes",
+      Dependents: "Yes",
+      tenure: "68",
+      PhoneService: "Yes",
+      MultipleLines: "Yes",
+      InternetService: "DSL",
+      OnlineSecurity: "Yes",
+      OnlineBackup: "Yes",
+      DeviceProtection: "Yes",
+      TechSupport: "Yes",
+      StreamingTV: "No",
+      StreamingMovies: "No",
+      Contract: "Two year",
+      PaperlessBilling: "No",
+      PaymentMethod: "Bank transfer (automatic)",
+      MonthlyCharges: "58.4",
+      TotalCharges: "3971.2",
+    },
+  },
+];
+
+function presetBar(): string {
+  return (
+    '<div class="preset-bar" role="group" aria-label="Sample customer presets">' +
+    '<span class="preset-label">Quick fill (fictional):</span>' +
+    DEMO_PRESETS.map(
+      (preset) =>
+        '<button type="button" class="preset-btn" data-preset="' +
+        preset.id +
+        '">' +
+        escapeHtml(preset.label) +
+        "</button>",
+    ).join("") +
+    "</div>"
+  );
+}
+
 function predictionField(column: FeatureColumn, dataset: Dataset): string {
   const label = FEATURE_LABELS[column];
   const id = "customer-" + column;
@@ -303,7 +405,7 @@ function predictionField(column: FeatureColumn, dataset: Dataset): string {
       .filter((value) => value !== ""))]
       .sort((left, right) => left.localeCompare(right));
     return (
-      '<label class="field" for="' + id + '"><span>' + escapeHtml(label) +
+      '<label class="field" for="' + id + '"><span class="field-head">' + escapeHtml(label) +
       '</span><select id="' + id + '" name="' + column + '" required>' +
       '<option value="">Choose a value</option>' +
       options.map((option) =>
@@ -313,9 +415,9 @@ function predictionField(column: FeatureColumn, dataset: Dataset): string {
     );
   }
   const step = column === "SeniorCitizen" || column === "tenure" ? "1" : "any";
-  const note = column === "SeniorCitizen" ? "Enter 0 or 1" : "Non-negative number";
+  const note = column === "SeniorCitizen" ? "0 or 1" : "≥ 0";
   return (
-    '<label class="field" for="' + id + '"><span>' + escapeHtml(label) +
+    '<label class="field" for="' + id + '"><span class="field-head">' + escapeHtml(label) +
     '<small>' + note + '</small></span><input id="' + id + '" name="' + column +
     '" type="number" min="0" ' +
     (column === "SeniorCitizen" ? 'max="1" ' : "") +
@@ -403,6 +505,61 @@ function importanceList(candidate: CandidateResult): string {
   );
 }
 
+function rocComparisonSvg(trained: TrainedResults, threshold: number, selected: ModelKey): string {
+  const logPts = rocCurvePoints(trained.logistic.testLabels, trained.logistic.testProbabilities, 40);
+  const treePts = rocCurvePoints(trained.tree.testLabels, trained.tree.testProbabilities, 40);
+  if (!logPts.length || !treePts.length) {
+    return '<p class="empty-note">ROC curves require both churn and non-churn labels in the held-out test split.</p>';
+  }
+  const pad = 30;
+  const size = 240;
+  const inner = size - pad * 2;
+  const toPath = (pts: typeof logPts) =>
+    pts
+      .map((p, idx) => {
+        const x = (pad + p.fpr * inner).toFixed(1);
+        const y = (size - pad - p.tpr * inner).toFixed(1);
+        return (idx === 0 ? "M" : "L") + x + "," + y;
+      })
+      .join(" ");
+
+  const active = trained[selected];
+  const op = calculateMetrics(active.testLabels, active.testProbabilities, threshold);
+  const negTotal = op.tn + op.fp;
+  const posTotal = op.tp + op.fn;
+  const opX = negTotal ? pad + (op.fp / negTotal) * inner : pad;
+  const opY = posTotal ? size - pad - (op.tp / posTotal) * inner : size - pad;
+
+  return (
+    '<div class="roc-wrap">' +
+    '<svg class="roc-svg" viewBox="0 0 ' + size + " " + size + '" role="img" aria-label="' +
+    escapeHtml(
+      "Held-out test ROC curves: Logistic Regression AUC " +
+        (trained.logistic.testMetrics.rocAuc?.toFixed(3) ?? "n/a") +
+        ", Decision Tree AUC " +
+        (trained.tree.testMetrics.rocAuc?.toFixed(3) ?? "n/a"),
+    ) +
+    '">' +
+    '<rect x="' + pad + '" y="' + pad + '" width="' + inner + '" height="' + inner + '" class="roc-grid-bg" />' +
+    '<line x1="' + pad + '" y1="' + (size - pad) + '" x2="' + (size - pad) + '" y2="' + pad + '" class="roc-diag" />' +
+    '<path d="' + toPath(treePts) + '" class="roc-line tree" />' +
+    '<path d="' + toPath(logPts) + '" class="roc-line logistic" />' +
+    '<circle cx="' + opX.toFixed(1) + '" cy="' + opY.toFixed(1) + '" r="4.5" class="roc-marker" />' +
+    '<text x="' + (size / 2) + '" y="' + (size - 8) + '" text-anchor="middle" class="roc-axis">False positive rate</text>' +
+    '<text x="11" y="' + (size / 2) + '" text-anchor="middle" transform="rotate(-90 11 ' + (size / 2) + ')" class="roc-axis">True positive rate</text>' +
+    "</svg>" +
+    '<div class="roc-legend">' +
+    '<span><i class="roc-swatch logistic"></i>Logistic (AUC ' +
+    escapeHtml(trained.logistic.testMetrics.rocAuc?.toFixed(3) ?? "—") +
+    ")</span>" +
+    '<span><i class="roc-swatch tree"></i>Tree (AUC ' +
+    escapeHtml(trained.tree.testMetrics.rocAuc?.toFixed(3) ?? "—") +
+    ")</span>" +
+    '<span><i class="roc-swatch op"></i>Cutoff ' + percent(threshold) + "</span>" +
+    "</div></div>"
+  );
+}
+
 function predictionResult(state: DashboardState): string {
   if (!state.predictionRow || !state.trained) return "";
   const candidate = state.trained[state.selected];
@@ -430,21 +587,29 @@ function predictionResult(state: DashboardState): string {
           "</li>",
         ).join("") + "</ul></div>"
       : '<p class="small-note">No single feature had a large individual fitted contribution for this prediction.</p>') +
+    '<div class="result-actions"><button type="button" class="button secondary" data-action="export-prediction">Export estimate CSV</button></div>' +
     '<p class="small-note">Model explanations describe learned associations and paths, not causes. Review domain context before acting on any score.</p></section>'
   );
 }
 
 function modelLab(state: DashboardState): string {
   if (!state.trained) {
+    if (state.loading) {
+      return (
+        '<div class="skeleton-grid" role="status" aria-busy="true" aria-label="Training two classifiers">' +
+        '<div class="skeleton-card"><div class="skeleton-bar short"></div><div class="skeleton-bar tall"></div><div class="skeleton-bar"></div><div class="skeleton-bar"></div></div>' +
+        '<div class="skeleton-card"><div class="skeleton-bar short"></div><div class="skeleton-bar tall"></div><div class="skeleton-bar"></div><div class="skeleton-bar"></div></div>' +
+        '<p class="skeleton-note">Fitting Logistic Regression and Decision Tree on stratified 70/15/15 split…</p></div>'
+      );
+    }
     return (
-      '<div class="empty-state"><span class="empty-mark">↗</span><h3>' +
-      (state.loading ? "Training two classifiers…" : "Train the models") +
+      '<div class="empty-state"><span class="empty-mark" aria-hidden="true">↗</span><h3>' +
+      "Train the models" +
       '</h3><p>' + (state.error
         ? escapeHtml(state.error)
         : "The app creates a stratified 70/15/15 split, then compares Logistic Regression and a shallow Decision Tree.") +
-      '</p><button class="button primary" type="button" data-action="train" ' +
-      (state.loading ? "disabled" : "") + ">" +
-      (state.loading ? "Working…" : "Train and compare") + "</button></div>"
+      '</p><button class="button primary" type="button" data-action="train">' +
+      "Train and compare</button></div>"
     );
   }
 
@@ -458,13 +623,13 @@ function modelLab(state: DashboardState): string {
     integerFormat.format(trained.testCount) + " test rows</p></div><div class=\"run-meta\"><span>Run date</span><strong>" +
     escapeHtml(trained.runDate) + "</strong><span>" + integerFormat.format(size) +
     " unique customer rows</span></div></div>" +
-    '<div class="selection-note"><span class="selection-check">✓</span><p><strong>Default customer demo model: ' +
+    '<div class="selection-note"><span class="selection-check" aria-hidden="true">✓</span><p><strong>Default customer demo model: ' +
     selectedName + ".</strong> The rule is highest validation F1 at the default 0.50 threshold; exact ties select Logistic Regression. You can switch the demo model below. Both models are fitted on training rows only and compared on the untouched test split.</p></div>" +
     '<div class="model-grid">' +
     candidateCard("logistic", trained.logistic) +
     candidateCard("tree", trained.tree) +
     "</div>" +
-    '<div class="lab-lower-grid"><section class="subpanel"><div class="section-head compact"><div><span class="eyebrow">THRESHOLD EXPLORER</span><h3>Adjust the decision cutoff</h3></div><span class="live-tag">Validation set</span></div>' +
+    '<div class="lab-lower-grid lab-triple-grid"><section class="subpanel"><div class="section-head compact"><div><span class="eyebrow">THRESHOLD EXPLORER</span><h3>Adjust the decision cutoff</h3></div><span class="live-tag">Validation set</span></div>' +
     '<div class="threshold-control"><label for="threshold">Churn threshold <output id="threshold-output" for="threshold">' +
     percent(state.threshold) + '</output></label><input id="threshold" type="range" min="0.10" max="0.90" step="0.05" value="' +
     state.threshold.toFixed(2) + '"><div class="range-labels"><span>More customers flagged</span><span>Fewer customers flagged</span></div></div>' +
@@ -473,10 +638,13 @@ function modelLab(state: DashboardState): string {
     '<option value="tree" ' + (state.selected === "tree" ? "selected" : "") + ">Decision Tree</option>" +
     "</select></span></label>" +
     '<div id="threshold-metrics">' + thresholdMetrics(trained, state.selected, state.threshold) + "</div>" +
-    "</section><section class=\"subpanel\"><div class=\"section-head compact\"><div><span class=\"eyebrow\">LEARNED SIGNALS</span><h3>" +
+    '</section><section class="subpanel" id="roc-panel"><div class="section-head compact"><div><span class="eyebrow">RANKING QUALITY</span><h3>ROC curve comparison</h3></div><span class="model-tag">Held-out test</span></div>' +
+    '<div id="roc-mount">' + rocComparisonSvg(trained, state.threshold, state.selected) + '</div>' +
+    '<p class="small-note">Higher area under the curve (AUC) indicates stronger ranking separation across thresholds. Marker shows the active model’s operating point at the selected cutoff.</p></section>' +
+    '<section class="subpanel" id="importance-panel"><div class="section-head compact"><div><span class="eyebrow">LEARNED SIGNALS</span><h3 id="importance-heading">' +
     escapeHtml(modelName(state.selected)) + " importance</h3></div></div>" +
-    importanceList(trained[state.selected]) +
-    '<p class="small-note">' +
+    '<div id="importance-mount">' + importanceList(trained[state.selected]) + '</div>' +
+    '<p id="importance-note" class="small-note">' +
     (state.selected === "logistic"
       ? "Absolute standardized coefficient size ranks model influence; coefficient sign gives direction in log-odds. Correlated and one-hot features share effects, so this is not a causal claim."
       : "Importance is the normalized reduction in Gini impurity across fitted splits. It can favor features with many possible split points and is not causal.") +
@@ -496,6 +664,10 @@ function methodCards(): string {
 
 let activeRetentionScene: RetentionOrbScene | null = null;
 let activeTiltsCleanup: (() => void) | null = null;
+
+export function syncOrbTheme(theme: "light" | "dark"): void {
+  activeRetentionScene?.setTheme(theme);
+}
 
 export function renderDashboard(root: HTMLElement, state: DashboardState): void {
   if (activeRetentionScene) {
@@ -519,7 +691,7 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
   const isDark = state.theme === "dark";
   root.innerHTML =
     '<header class="topbar"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">C</span><span>Churn<span class="brand-light">Lab</span><small>MODEL OBSERVATORY</small></span><span class="sr-only"> home</span></a><nav aria-label="Main navigation"><a href="#overview">Overview</a><a href="#dataset">Dataset</a><a href="#models">Model lab</a><a href="#predict">Predict</a></nav><div class="topbar-actions"><span class="privacy-chip"><span></span>Runs in your browser</span><button id="theme-toggle" class="button quiet theme-toggle" type="button" data-action="theme" aria-pressed="' + String(isDark) + '" aria-label="' + (isDark ? "Switch to light theme" : "Switch to dark theme") + '">' + (isDark ? "Light" : "Dark") + '</button><button class="button quiet" type="button" data-action="reset">Reset demo</button></div></header>' +
-    '<main id="main-content" class="page-shell" tabindex="-1"><section id="top" class="hero"><div class="hero-copy"><span class="eyebrow">CUSTOMER CHURN PREDICTION · 3D OBSERVATORY</span><h1>See the signals.<br><span>Test the models.</span></h1><p>Explore churn patterns, compare explainable classifiers, and score customer profiles with an interactive 3D cohort view. Uploaded CSV stays strictly in your browser.</p><div class="hero-actions"><a class="button primary" href="#models">Start analysis <span aria-hidden="true">↘</span></a><button class="button secondary" type="button" data-action="upload">Import CSV</button><input id="csv-file" type="file" accept=".csv,text/csv" hidden><span class="format-note">CSV · no server upload</span></div><aside class="source-card" style="margin-top:20px"><div class="source-icon">▤</div><div><span class="eyebrow">CURRENT DATA</span><h2>' + escapeHtml(state.dataset.source) + '</h2><p>' + integerFormat.format(rows.length) + ' loaded rows</p><a href="#dataset">Inspect source and data quality <span aria-hidden="true">→</span></a></div><span class="source-dot"></span></aside></div>' + cohortExplorer(all, cohorts, selectedIndex) + '</section>' +
+    '<main id="main-content" class="page-shell" tabindex="-1"><section id="top" class="hero"><div class="hero-copy"><span class="eyebrow">CUSTOMER CHURN PREDICTION · 3D OBSERVATORY</span><h1>See the signals.<br><span>Test the models.</span></h1><p>Explore churn patterns, compare explainable classifiers, and score customer profiles with an interactive 3D cohort view. Uploaded CSV stays strictly in your browser.</p><div class="hero-actions"><a class="button primary" href="#models">Start analysis <span aria-hidden="true">→</span></a><button class="button secondary" type="button" data-action="upload">Import CSV</button><input id="csv-file" type="file" accept=".csv,text/csv" hidden><span class="format-note">CSV · no server upload</span></div><aside class="source-card" style="margin-top:20px"><div class="source-icon" aria-hidden="true">▤</div><div><span class="eyebrow">CURRENT DATA</span><h2>' + escapeHtml(state.dataset.source) + '</h2><p>' + integerFormat.format(rows.length) + ' loaded rows</p><a href="#dataset">Inspect source and data quality <span aria-hidden="true">→</span></a></div><span class="source-dot" aria-hidden="true"></span></aside></div>' + cohortExplorer(all, cohorts, selectedIndex) + '</section>' +
     (state.message ? '<p class="status-banner" role="status">' + escapeHtml(state.message) + "</p>" : "") +
     '<section id="overview" class="section-block"><div class="section-head"><div><span class="eyebrow">AT A GLANCE</span><h2>Customer overview</h2></div><span class="population-note">Population: currently loaded rows</span></div><div class="stats-grid">' +
     statCard("Customers analyzed", integerFormat.format(rows.length), state.dataset.hasCustomerId ? "After duplicate ID checks" : "Imported rows") +
@@ -553,7 +725,9 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
       ? '<p class="error-banner" role="alert">' + escapeHtml(state.error) + "</p>"
       : "") +
     modelLab(state) + "</section>" +
-    '<section id="predict" class="section-block"><div class="section-head"><div><span class="eyebrow">CUSTOMER-LEVEL DEMO</span><h2>Estimate a churn probability</h2><p class="section-description">Enter all supported feature values; customerID is never used as a model input.</p></div></div><div class="prediction-layout"><form id="customer-form" class="panel prediction-form"><div class="panel-heading"><div><span class="eyebrow">MODEL INPUTS</span><h3>Customer profile</h3><p>Values must match the loaded dataset schema.</p></div></div><div class="form-grid">' +
+    '<section id="predict" class="section-block"><div class="section-head"><div><span class="eyebrow">CUSTOMER-LEVEL DEMO</span><h2>Estimate a churn probability</h2><p class="section-description">Enter all supported feature values; customerID is never used as a model input.</p></div></div><div class="prediction-layout"><form id="customer-form" class="panel prediction-form"><div class="panel-heading"><div><span class="eyebrow">MODEL INPUTS</span><h3>Customer profile</h3><p>Values must match the loaded dataset schema.</p></div></div>' +
+    presetBar() +
+    '<div class="form-grid">' +
     FEATURE_COLUMNS.map((column) => predictionField(column, state.dataset)).join("") +
     '</div><p id="form-error" class="error-banner" role="alert">' + escapeHtml(state.formError) +
     '</p><button class="button primary full-width" type="submit" ' +
@@ -573,9 +747,10 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
   const stats = root.querySelector<HTMLElement>("#cohort-stats");
   const pauseBtn = root.querySelector<HTMLButtonElement>("#orb-pause-btn");
   const resetBtn = root.querySelector<HTMLButtonElement>("#orb-reset-btn");
+  const orbStatus = root.querySelector<HTMLElement>("#orb-status");
   if (mount3d && all.customers) {
     const cohort = cohorts[selectedIndex]?.[1] ?? all;
-    const scene = new RetentionOrbScene(mount3d, cohort.churned / cohort.customers);
+    const scene = new RetentionOrbScene(mount3d, cohort.churned / cohort.customers, state.theme);
     activeRetentionScene = scene;
     const hasCanvas = Boolean(mount3d.querySelector("canvas"));
     if (pauseBtn) {
@@ -587,37 +762,66 @@ export function renderDashboard(root: HTMLElement, state: DashboardState): void 
       };
       syncPauseLabel();
       pauseBtn.addEventListener("click", () => {
-        scene.togglePause();
+        const paused = scene.togglePause();
         syncPauseLabel();
+        if (orbStatus) orbStatus.textContent = paused ? "3D orb animation paused." : "3D orb animation resumed.";
       });
     }
     if (resetBtn) {
       resetBtn.hidden = !hasCanvas;
-      resetBtn.addEventListener("click", () => scene.resetView());
+      resetBtn.addEventListener("click", () => {
+        scene.resetView();
+        if (orbStatus) orbStatus.textContent = "3D orb view reset.";
+      });
     }
     picker?.addEventListener("change", () => {
       const selected = cohorts[Number(picker.value)];
       state.contract = selected?.[0] ?? null;
       const nextCohort = selected?.[1] ?? all;
       if (stats) stats.innerHTML = cohortStats(nextCohort);
-      activeRetentionScene?.setChurnRate(nextCohort.churned / nextCohort.customers);
+      activeRetentionScene?.setChurnRate(
+        nextCohort.customers ? nextCohort.churned / nextCohort.customers : 0,
+      );
     });
   }
   activeTiltsCleanup = initAll3DTilts(root);
+}
+
+export function updateModelSelectionView(root: HTMLElement, state: DashboardState): void {
+  if (!state.trained) return;
+  const heading = root.querySelector<HTMLElement>("#importance-heading");
+  const mount = root.querySelector<HTMLElement>("#importance-mount");
+  const note = root.querySelector<HTMLElement>("#importance-note");
+  if (heading) heading.textContent = modelName(state.selected) + " importance";
+  if (mount) mount.innerHTML = importanceList(state.trained[state.selected]);
+  if (note) {
+    note.textContent =
+      state.selected === "logistic"
+        ? "Absolute standardized coefficient size ranks model influence; coefficient sign gives direction in log-odds. Correlated and one-hot features share effects, so this is not a causal claim."
+        : "Importance is the normalized reduction in Gini impurity across fitted splits. It can favor features with many possible split points and is not causal.";
+  }
+  updateThresholdView(root, state);
+}
+
+export function updatePredictionView(root: HTMLElement, state: DashboardState): void {
+  const prediction = root.querySelector<HTMLElement>("#prediction-output");
+  if (!prediction) return;
+  prediction.innerHTML = state.predictionRow
+    ? predictionResult(state)
+    : '<div class="prediction-placeholder"><span class="placeholder-icon" aria-hidden="true">◎</span><h3>Prediction results appear here</h3><p>Train a model, complete the profile, then submit to see the estimated class, probability, threshold, and model factors.</p></div>';
 }
 
 export function updateThresholdView(root: HTMLElement, state: DashboardState): void {
   if (!state.trained) return;
   const output = root.querySelector<HTMLOutputElement>("#threshold-output");
   const metrics = root.querySelector<HTMLElement>("#threshold-metrics");
-  const prediction = root.querySelector<HTMLElement>("#prediction-output");
+  const roc = root.querySelector<HTMLElement>("#roc-mount");
   if (output) output.textContent = percent(state.threshold);
   if (metrics) {
     metrics.innerHTML = thresholdMetrics(state.trained, state.selected, state.threshold);
   }
-  if (prediction) {
-    prediction.innerHTML = state.predictionRow
-      ? predictionResult(state)
-      : '<div class="prediction-placeholder"><span class="placeholder-icon">◎</span><h3>Prediction results appear here</h3><p>Train a model, complete the profile, then submit to see the estimated class, probability, threshold, and model factors.</p></div>';
+  if (roc) {
+    roc.innerHTML = rocComparisonSvg(state.trained, state.threshold, state.selected);
   }
+  updatePredictionView(root, state);
 }
